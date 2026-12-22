@@ -1,0 +1,55 @@
+:root {
+  --bg: #0b0d14;
+  --surface: #151925;
+  --surface-2: #1b2030;
+  --surface-3: #202638;
+  --text: #edf0fa;
+  --text-2: #9299ad;
+  --border: #282e40;
+  --border-hi: #3a4260;
+  --accent: #887cff;
+  --accent-2: #a99fff;
+  --accent-ink: #130f33;
+  --success: #54d6a3;
+  --warn: #f2b84b;
+  --danger: #ff6b7d;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+
+  --hi: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 10px rgba(0, 0, 0, 0.22);
+  --sh-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 28px rgba(0, 0, 0, 0.32);
+  --sh-3: 0 4px 8px rgba(0, 0, 0, 0.45), 0 28px 70px rgba(0, 0, 0, 0.5);
+  --recess: inset 0 2px 5px rgba(0, 0, 0, 0.38), inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  --glow: 0 0 0 1px rgba(136, 124, 255, 0.5), 0 6px 22px rgba(136, 124, 255, 0.28);
+  --scrim: rgba(5, 6, 12, 0.66);
+
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sidebar-w: 268px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+[data-theme='light'] {
+  --bg: #eef0f6;
+  --surface: #ffffff;
+  --surface-2: #f5f6fb;
+  --surface-3: #eceef6;
+  --text: #171a28;
+  --text-2: #5b6177;
+  --border: #dde0ec;
+  --border-hi: #c3c8dc;
+  --accent: #6f61f5;
+  --accent-2: #5648dc;
+  --accent-ink: #ffffff;
+  --hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --sh-1: 0 1px 2px rgba(30, 36, 70, 0.1), 0 4px 10px rgba(30, 36, 70, 0.06);
+  --sh-2: 0 2px 4px rgba(30, 36, 70, 0.1), 0 12px 28px rgba(30, 36, 70, 0.12);
+  --sh-3: 0 4px 8px rgba(30, 36, 70, 0.14), 0 28px 70px rgba(30, 36, 70, 0.22);
+  --recess: inset 0 2px 4px rgba(30, 36, 70, 0.1), inset 0 0 0 1px rgba(30, 36, 70, 0.04);
+  --scrim: rgba(24, 28, 52, 0.45);
+}

@@ -1,0 +1,47 @@
+@media (max-width: 1100px) {
+  .dash { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-102%); transition: transform 0.28s var(--ease); box-shadow: var(--sh-3); z-index: 40; padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+  .app.drawer-open .sidebar { transform: none; }
+  .app.drawer-open .scrim { opacity: 1; pointer-events: auto; z-index: 35; }
+  .iconbtn.menubtn { display: inline-grid; }
+  .navitem.active::before { left: -12px; }
+  .searchbox.top { flex: 1; max-width: none; }
+  .topbar .btn span { display: none; }
+  .topbar .btn { padding: 8px 10px; }
+  .modal-xl { height: calc(100dvh - 24px); }
+}
+@media (max-width: 720px) {
+  .overlay { padding: 0; align-items: end; }
+  .modal { max-height: 100dvh; border-radius: var(--r-xl) var(--r-xl) 0 0; }
+  .modal-xl, .detailmodal { height: 100dvh; max-width: none; border-radius: 0; }
+  .modal-lg, .modal-md, .modal-sm { max-width: none; }
+  .twocol, .conflictgrid { grid-template-columns: 1fr; }
+  .grid, .grid.cols { grid-template-columns: 1fr; gap: 16px; }
+  .view { padding: 14px; }
+  .toolbar select { width: 100%; }
+  .pagehead .pageactions { width: 100%; }
+  .pagehead .pageactions .btn { flex: 1; }
+  .stats { gap: 10px; }
+  .stat { min-height: 92px; padding: 12px; } .stat b { font-size: 28px; } .stat:nth-child(1) b { font-size: 36px; }
+  .dhead { padding: 12px; } .dbar { padding: 8px 12px; gap: 8px; } .dbody { padding: 10px 12px 0; } .dcopy { padding: 10px 12px calc(10px + var(--safe-b)); }
+  .devbtn span { display: none; } .devbtn { padding: 8px 12px; }
+  .devstatus { margin-left: 0; flex: 1 0 100%; order: 9; }
+  .dbar > .btn { margin-left: auto; } .dbar > .btn span { display: none; }
+  .stage { min-height: 300px; }
+  .copygroup { width: 100%; } .copygroup .btn { flex: 1 1 calc(50% - 8px); } .copygroup .btn.primary { flex-basis: 100%; }
+  .sandboxnote { display: none; }
+  .colhead { flex-direction: column; align-items: flex-start; } .colhead .cover { width: 84px; }
+  .full-label { display: none; }
+  .toast-host { left: 12px; right: 12px; max-width: none; }
+  .importrow { flex-direction: column; align-items: stretch; }
+  .inline { flex-wrap: wrap; }
+  .btn, .iconbtn, .chip, input, select { min-height: 44px; }
+  .iconbtn { min-width: 44px; }
+}
+@media (hover: none) {
+  .card:hover, .stat:hover, .colcard:hover { --lift: 0px; transform: none; }
+  .card.reveal.visible, .card:not(.reveal) { transform: none; }
+}

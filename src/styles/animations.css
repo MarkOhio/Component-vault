@@ -1,0 +1,33 @@
+@keyframes pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
+@keyframes ambientShift { from { transform: translate3d(0, 0, 0); opacity: 0.9; } to { transform: translate3d(-1.5%, 1%, 0); opacity: 1; } }
+@keyframes shimmer { from { background-position: -240px 0; } to { background-position: 240px 0; } }
+@keyframes heartPop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 70% { transform: scale(0.92); } 100% { transform: scale(1); } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+.skeleton { background: linear-gradient(90deg, var(--surface-2) 0, var(--surface-3) 120px, var(--surface-2) 240px); background-size: 480px 100%; animation: shimmer 1.2s linear infinite; border-radius: var(--r-sm); }
+.skeleton.line { height: 14px; margin: 8px 0; }
+.skeleton-block { padding: 8px 0; }
+
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.45s var(--ease) var(--reveal-delay, 0ms), transform 0.45s var(--ease) var(--reveal-delay, 0ms); }
+.reveal.visible { opacity: 1; transform: none; }
+
+.heart.pop svg { animation: heartPop 0.45s var(--ease); }
+
+.overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 18px; background: var(--scrim); backdrop-filter: blur(3px); opacity: 0; transition: opacity 0.18s ease; }
+.overlay.show { opacity: 1; }
+.overlay .modal { transform: translateY(14px) scale(0.965); opacity: 0; transition: transform 0.26s var(--ease), opacity 0.2s ease; }
+.overlay.show .modal { transform: none; opacity: 1; }
+.overlay.leaving .modal { transform: scale(0.97); opacity: 0; }
+
+.fullscreen-view { position: fixed; inset: 0; z-index: 90; background: #000; opacity: 0; transform: scale(0.985); transition: opacity 0.2s ease, transform 0.25s var(--ease); }
+.fullscreen-view.show { opacity: 1; transform: none; }
+
+.device-frame { transition: box-shadow 0.2s; }
+.toast { animation: toastIn 0.25s var(--ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  .reveal { opacity: 1; transform: none; }
+  .ambient { animation: none; }
+  .card { transform: none !important; }
+}
