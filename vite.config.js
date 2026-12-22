@@ -1,15 +1,15 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  base: './',
   build: {
     target: 'es2020',
     sourcemap: false,
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
-        manualChunks: { firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/storage'] }
+        manualChunks: { firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'] }
       }
     }
-  },
-  server: { host: true }
+  }
 });
