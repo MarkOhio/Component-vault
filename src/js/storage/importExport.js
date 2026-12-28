@@ -123,6 +123,31 @@ export function exportLibraryJson() {
   toast('Library JSON exported', 'success');
 }
 
+/** Everything tied to the account: profile, preferences, components, collections and share links. */
+export async function exportAccountJson() {
+  const { user, components, collections, prefs } = getState();
+  let shares = getState().shares;
+  try {
+    const { loadShares } = await import('../sharing/shareService.js');
+    shares = (await loadShares()) || shares;
+  } catch {
+    /* signed out or offline: export what is known */
+  }
+  const data = {
+    format: FORMAT,
+    version: VERSION,
+    type: 'account-export',
+    exportedAt: Date.now(),
+    account: user ? { uid: user.uid, displayName: user.displayName, email: user.email, createdAt: user.createdAt } : null,
+    preferences: { theme: prefs.theme, defaultDevice: prefs.defaultDevice, defaultCategory: prefs.defaultCategory, customCategories: prefs.customCategories },
+    components: components.map((c) => ({ id: c.id, name: c.name, description: c.description, category: c.category, html: c.html, css: c.css, js: c.js, fullDocument: c.fullDocument, dependencies: c.dependencies, isFavourite: c.isFavourite, assetReferences: c.assetReferences, createdAt: c.createdAt, updatedAt: c.updatedAt })),
+    collections: collections.map((k) => ({ id: k.id, name: k.name, description: k.description, coverImage: k.coverImage, componentIds: k.componentIds, createdAt: k.createdAt, updatedAt: k.updatedAt })),
+    shareLinks: shares.map((x) => ({ id: x.id, type: x.resourceType, resourceId: x.resourceId, status: x.status, showCode: !!x.showCode, createdAt: x.createdAt, expiresAt: x.expiresAt, revokedAt: x.revokedAt }))
+  };
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `component-vault-account-${stamp()}.json`);
+  toast('Account data exported', 'success');
+}
+
 /* ---------- parsing imports ---------- */
 
 const sourceHash = (c) => hashString([c.fullDocument, c.html, c.css, c.js].join('\u0000'));

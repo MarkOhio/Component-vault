@@ -1,6 +1,9 @@
 import { getState } from '../state.js';
 import { save, remove } from '../storage/repository.js';
 import { uid } from '../utils/helpers.js';
+import { isSafeImageSrc } from '../utils/sanitization.js';
+
+const cleanCover = (v) => (v && isSafeImageSrc(v) ? v : '');
 
 const owner = () => getState().user?.uid || 'local';
 
@@ -12,7 +15,7 @@ export async function createCollection({ name, description = '', coverImage = ''
     ownerId: owner(),
     name: name.trim().slice(0, 100),
     description: description.trim().slice(0, 400),
-    coverImage,
+    coverImage: cleanCover(coverImage),
     componentIds: Array.from(new Set(componentIds)),
     createdAt: now,
     updatedAt: now,
@@ -28,6 +31,7 @@ export async function updateCollection(id, patch) {
   return save('collections', {
     ...col,
     ...patch,
+    ...(patch.coverImage !== undefined ? { coverImage: cleanCover(patch.coverImage) } : {}),
     name: (patch.name ?? col.name).trim().slice(0, 100),
     updatedAt: Date.now()
   });

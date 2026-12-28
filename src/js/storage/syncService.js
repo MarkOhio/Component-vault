@@ -13,7 +13,7 @@ import { ensureUserDoc, saveUserFields, pushRecord, subscribeKind } from '../fir
 import { savePrefs, onPrefsChange } from '../prefs.js';
 import { refreshSharesAfterSync } from '../sharing/shareService.js';
 import { toast, confirmDialog } from '../ui.js';
-import { uid as newId, friendlyError } from '../utils/helpers.js';
+import { uid as newId, friendlyError, sleep } from '../utils/helpers.js';
 
 const KINDS = ['components', 'collections'];
 
@@ -150,7 +150,7 @@ async function applyRemote(kind, docs, meta) {
   if (!meta.fromCache) {
     serverSynced[kind] = true;
     listenerError = '';
-    if (serverSynced.components && serverSynced.collections) setState({ sync: { ...getState().sync, lastSyncAt: Date.now() } });
+    if (serverSynced.components && serverSynced.collections) setState({ sync: { ...getState().sync, lastSyncAt: Date.now(), initialLoaded: true } });
   }
   computeStatus();
 }
@@ -212,7 +212,7 @@ export async function pushNow() {
     } while (again);
   } catch (e) {
     console.error('push failed', e);
-    pushError = e?.code === 'permission-denied' ? 'Firestore rules deny writes. Deploy firestore.rules.' : friendlyError(e, 'Could not synchronise your changes.');
+    pushError = e?.code === 'permission-denied' ? 'Firestore rules deny writes. Publish firestore.rules.' : friendlyError(e, 'Could not synchronise your changes.');
     clearTimeout(retryTimer);
     retryTimer = setTimeout(pushNow, 20000);
   } finally {
@@ -272,6 +272,23 @@ export async function adoptGuestData(u) {
   } finally {
     guest.close();
   }
+}
+
+/** Manual retry: reconnects the listeners and pushes anything pending. */
+export async function syncNow() {
+  const u = user;
+  if (!u) return { ok: false, reason: 'signed-out' };
+  if (!getState().online) {
+    computeStatus();
+    return { ok: false, reason: 'offline' };
+  }
+  await startSync(u);
+  await pushNow();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 8000 && !(serverSynced.components && serverSynced.collections) && !listenerError && !pushError) await sleep(250);
+  computeStatus();
+  const s = getState().sync;
+  return { ok: s.status === 'synced', status: s.status, error: s.error };
 }
 
 export const isSyncing = () => started;

@@ -198,3 +198,32 @@ textarea.code.short { min-height: 80px; }
 .fullscreen-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
 .full-controls { position: absolute; z-index: 2; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: var(--r-md); background: rgba(11, 13, 20, 0.85); backdrop-filter: blur(8px); border: 1px solid #343a52; box-shadow: var(--sh-2); }
 .full-label { color: #cfd4e6; font-size: 12px; padding-left: 8px; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.btn.loading { pointer-events: none; opacity: 0.85; }
+.btn.loading .ico { display: none; }
+.btn.loading::before { content: ''; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
+
+/* ---------- sync button, share/cards, show-code toggle, hold-to-delete ---------- */
+.syncpill { align-items: flex-start; border-radius: var(--r-md); line-height: 1.35; }
+.syncpill i { margin-top: 4px; }
+.syncnow { width: 100%; min-height: 36px; font-size: 13px; }
+.syncnow.spinning .ico, .btn.spinning .ico { animation: spin 0.9s linear infinite; }
+.syncnow:disabled { opacity: 1; }
+.cardtools { display: flex; align-items: center; gap: 2px; flex: none; }
+.cardtools .iconbtn { width: 32px; height: 32px; }
+.sharebtn:hover { color: var(--accent-2); }
+.skeleton.line.short { width: 60%; }
+.viewtoggle { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-md); background: var(--bg); box-shadow: var(--recess); border: 1px solid var(--border); }
+.viewtoggle button { display: grid; place-items: center; width: 38px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--text-2); }
+.viewtoggle button.active { background: var(--surface-3); color: var(--accent-2); box-shadow: var(--hi), var(--sh-1); }
+.sharerow.fresh { border-color: rgba(84, 214, 163, 0.6); box-shadow: 0 0 0 3px rgba(84, 214, 163, 0.12); }
+.coverpick { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.coverprev { width: 96px; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--border); background: var(--bg); flex: none; }
+.coverprev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.coverctl { display: flex; gap: 8px; flex-wrap: wrap; }
+.danger-zone { border-color: rgba(255, 107, 125, 0.35); }
+.holdbtn { --hold: 0; position: relative; display: block; width: 100%; min-height: 48px; margin-top: 14px; overflow: hidden; border-radius: var(--r-md); border: 1.5px solid var(--danger); background: transparent; color: var(--text); font-weight: 600; user-select: none; -webkit-user-select: none; touch-action: none; }
+.holdbtn::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--hold) * 100%); background: var(--danger); }
+.holdlabel { position: relative; z-index: 1; }
+.holdbtn.holding, .holdbtn.full { color: #fff; }
+.holdbtn:focus-visible { outline: 2px solid var(--danger); outline-offset: 3px; }

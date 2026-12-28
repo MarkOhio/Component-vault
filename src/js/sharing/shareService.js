@@ -110,8 +110,14 @@ async function writeItems(shareId, items, removeIds = []) {
   }
 }
 
-export async function createShare({ type, resourceId, expiry = 'never', customDate }) {
+const recentCreates = [];
+
+export async function createShare({ type, resourceId, expiry = 'never', customDate, showCode = false }) {
   needCloud();
+  const nowT = Date.now();
+  while (recentCreates.length && nowT - recentCreates[0] > 60000) recentCreates.shift();
+  if (recentCreates.length >= 10) throw Object.assign(new Error('rate'), { userMessage: 'You are creating links too quickly. Wait a minute and try again.' });
+  recentCreates.push(nowT);
   const { pushNow } = await import('../storage/syncService.js');
   await pushNow(); // make sure the latest edits are saved before snapshotting
   const expiresMs = expiryToMs(expiry, customDate);
@@ -132,13 +138,21 @@ export async function createShare({ type, resourceId, expiry = 'never', customDa
     ...want.meta,
     createdAt: fsMod.Timestamp.now(),
     expiresAt: expiresMs ? fsMod.Timestamp.fromMillis(expiresMs) : null,
+    showCode: !!showCode,
     revokedAt: null,
     isActive: true
   });
   for (const item of first) batch.set(fsMod.doc(db, 'shares', id, 'items', item.id), item);
   await batch.commit();
   if (want.items.length > first.length) await writeItems(id, want.items.slice(first.length));
-  await loadShares();
+  // Show the new link immediately, then confirm with the server in the background.
+  setState({
+    shares: [
+      { id, ownerId: getState().user.uid, resourceType: type, resourceId, accessType: 'public', ...want.meta, showCode: !!showCode, createdAt: Date.now(), expiresAt: expiresMs, revokedAt: null, isActive: true, status: 'active' },
+      ...getState().shares.filter((x) => x.id !== id)
+    ]
+  });
+  loadShares().catch(() => {});
   return { id, url: shareUrl(id) };
 }
 
@@ -155,6 +169,21 @@ export async function updateShareExpiry(id, expiry, customDate) {
   const { db, fsMod } = await getFirebase();
   await fsMod.updateDoc(fsMod.doc(db, 'shares', id), { expiresAt: ms ? fsMod.Timestamp.fromMillis(ms) : null });
   await loadShares();
+}
+
+/** Revokes every active link the user has. Returns how many were revoked. */
+export async function revokeAllShares() {
+  needCloud();
+  const all = await loadShares();
+  const active = all.filter((x) => x.status === 'active');
+  const { db, fsMod } = await getFirebase();
+  for (let i = 0; i < active.length; i += 400) {
+    const batch = fsMod.writeBatch(db);
+    for (const sh of active.slice(i, i + 400)) batch.update(fsMod.doc(db, 'shares', sh.id), { isActive: false, revokedAt: fsMod.Timestamp.now() });
+    await batch.commit();
+  }
+  await loadShares();
+  return active.length;
 }
 
 export const sharesFor = (type, resourceId) => getState().shares.filter((s) => s.resourceType === type && s.resourceId === resourceId);

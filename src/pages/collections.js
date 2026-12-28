@@ -1,4 +1,4 @@
-import { getState } from '../js/state.js';
+import { getState, isLibraryLoading } from '../js/state.js';
 import { collectionsOf, getCollection, componentsIn, deleteCollection, addToCollection, removeFromCollection } from '../js/collections/collectionService.js';
 import { openCollectionForm } from '../js/collections/collectionDialogs.js';
 import { syncGrid } from '../js/components/componentCards.js';
@@ -6,11 +6,11 @@ import { openShareDialog } from '../js/sharing/shareDialog.js';
 import { exportCollectionZip } from '../js/storage/importExport.js';
 import { icons, openModal, confirmDialog, toast, reveal } from '../js/ui.js';
 import { navigate } from '../js/router.js';
-import { escapeHtml, isHttpUrl } from '../js/utils/sanitization.js';
+import { escapeHtml, isSafeImageSrc } from '../js/utils/sanitization.js';
 import { formatDate, formatRelative, hashString, pluralise, friendlyError } from '../js/utils/helpers.js';
 
 export function coverHtml(col) {
-  if (isHttpUrl(col.coverImage)) return `<div class="cover"><img src="${escapeHtml(col.coverImage)}" alt="" loading="lazy"></div>`;
+  if (isSafeImageSrc(col.coverImage)) return `<div class="cover"><img src="${escapeHtml(col.coverImage)}" alt="" loading="lazy"></div>`;
   const h = parseInt(hashString(col.id + col.name), 36) % 360;
   const initials = col.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('');
   return `<div class="cover gen" style="--h:${h}"><span>${escapeHtml(initials)}</span></div>`;
@@ -31,7 +31,12 @@ function mountList(root) {
   function update() {
     const s = getState();
     const list = s.collections.slice().sort((a, b) => b.updatedAt - a.updatedAt);
-    q('[data-empty]').hidden = list.length > 0 || !s.ready;
+    if (isLibraryLoading()) {
+      q('[data-empty]').hidden = true;
+      q('[data-grid]').innerHTML = Array.from({ length: 3 }, () => '<div class="colcard"><div class="cover skeleton"></div><div class="colbody"><div class="skeleton line"></div><div class="skeleton line short"></div></div></div>').join('');
+      return;
+    }
+    q('[data-empty]').hidden = list.length > 0;
     q('[data-grid]').innerHTML = list
       .map(
         (c) => `<a class="colcard reveal" href="#/collections/${c.id}">${coverHtml(c)}<div class="colbody"><h3>${escapeHtml(c.name)}</h3><p class="muted clamp">${escapeHtml(c.description || 'No description')}</p><small>${pluralise(componentsIn(c).length, 'component')} · updated ${formatRelative(c.updatedAt)}</small></div></a>`

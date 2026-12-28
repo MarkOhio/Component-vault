@@ -1,4 +1,4 @@
-import { getState } from '../js/state.js';
+import { getState, isLibraryLoading } from '../js/state.js';
 import { allCategories } from '../js/state.js';
 import { filterComponents } from '../js/components/componentService.js';
 import { syncGrid } from '../js/components/componentCards.js';
@@ -14,6 +14,7 @@ const memory = {};
 export function createLibraryPage(cfg) {
   return function mount(root, { params }) {
     const ui = (memory[cfg.key] ||= { search: '', filter: cfg.filter || 'all', category: '', sort: cfg.sort || 'added' });
+    ui.filter = cfg.filter || params.filter || 'all';
     if (params.cat !== undefined) ui.category = params.cat;
     if (params.q !== undefined) ui.search = params.q;
 
@@ -58,9 +59,13 @@ export function createLibraryPage(cfg) {
         catSel.innerHTML = `<option value="">All categories</option>${cats.map((c) => `<option value="${escapeHtml(c)}" ${c === ui.category ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}`;
       }
       root.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('active', b.dataset.filter === ui.filter));
-      if (!s.ready) {
-        grid.innerHTML = Array.from({ length: 6 }, () => '<div class="card skeleton-card"><div class="thumb skeleton"></div><div class="cardbody"><div class="skeleton line"></div></div></div>').join('');
-        grid._cards = new Map();
+      if (isLibraryLoading()) {
+        if (!grid.querySelector('.skeleton-card')) {
+          grid.innerHTML = Array.from({ length: 6 }, () => '<div class="card skeleton-card"><div class="thumb skeleton"></div><div class="cardbody"><div class="skeleton line"></div><div class="skeleton line short"></div></div></div>').join('');
+          grid._cards = new Map();
+        }
+        q('[data-empty]').hidden = true;
+        q('[data-count]').textContent = 'Loading your components…';
         return;
       }
       if (grid.querySelector('.skeleton-card')) grid.innerHTML = '';
@@ -72,7 +77,7 @@ export function createLibraryPage(cfg) {
       if (!list.length) {
         const none = s.components.length === 0;
         empty.innerHTML = none
-          ? `<div class="emptyart">${icons.layers}</div><h3>${cfg.emptyTitle}</h3><p class="muted">${cfg.emptyText}</p><button class="btn primary" data-add2>Add component</button>`
+          ? `<div class="emptyart">${icons.layers}</div><h3>${cfg.emptyTitle}</h3><p class="muted">${cfg.emptyText}</p><button class="btn primary" data-add2>Create a component</button>`
           : `<div class="emptyart">${icons.search}</div><h3>No components match</h3><p class="muted">Try a different search or clear the filters.</p><button class="btn" data-clear>Clear filters</button>`;
         empty.querySelector('[data-clear]')?.addEventListener('click', () => {
           ui.search = '';
@@ -90,4 +95,4 @@ export function createLibraryPage(cfg) {
   };
 }
 
-export const mountLibrary = createLibraryPage({ key: 'library', title: 'My components', subtitle: 'Everything you have saved, ready to preview and reuse.', emptyTitle: 'Your library is empty', emptyText: 'Add your first component by pasting its code, or import a package.' });
+export const mountLibrary = createLibraryPage({ key: 'library', title: 'My components', subtitle: 'Everything you have saved, ready to preview and reuse.', emptyTitle: 'No components yet', emptyText: 'Create a component and it will appear here.' });

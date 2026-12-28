@@ -22,6 +22,7 @@ export function mountShared(root) {
     }
   };
   let loadedFor = null;
+  let loadingShares = false;
 
   function update() {
     const s = getState();
@@ -36,7 +37,17 @@ export function mountShared(root) {
     }
     if (loadedFor !== s.user.uid) {
       loadedFor = s.user.uid;
-      loadShares().catch((e) => toast(friendlyError(e, 'Could not load your share links.'), 'error'));
+      loadingShares = true;
+      loadShares()
+        .catch((e) => toast(friendlyError(e, 'Could not load your share links.'), 'error'))
+        .finally(() => {
+          loadingShares = false;
+          update();
+        });
+    }
+    if (loadingShares && !s.shares.length) {
+      body.innerHTML = '<div class="sharetable">' + Array.from({ length: 3 }, () => '<div class="sharerow"><div class="shareinfo"><div class="skeleton line"></div><div class="skeleton line short"></div></div></div>').join('') + '</div>';
+      return;
     }
     const names = new Map([...s.components, ...s.collections].map((x) => [x.id, x.name]));
     if (!s.shares.length) {

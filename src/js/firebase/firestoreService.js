@@ -80,3 +80,47 @@ export async function subscribeKind(kind, uid, onData, onError) {
     onError
   );
 }
+
+/* ---------- account deletion ---------- */
+
+async function deleteRefsInBatches(refs) {
+  const { db, fsMod } = await getFirebase();
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = fsMod.writeBatch(db);
+    refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
+}
+
+/**
+ * Deletes every record the user owns. Share snapshots go first (their rules need the parent share to
+ * exist), then shares, components and collections. Finally the profile document is REPLACED by a minimal
+ * retention record (uid, username, created and deleted timestamps). Email, photo and preferences are removed.
+ */
+export async function deleteAllUserData(user, onStep = () => {}) {
+  const { db, fsMod } = await getFirebase();
+  const owned = async (kind) => (await fsMod.getDocs(fsMod.query(fsMod.collection(db, kind), fsMod.where('ownerId', '==', user.uid)))).docs;
+
+  onStep('Removing share links…');
+  const shares = await owned('shares');
+  for (const sh of shares) {
+    const items = await fsMod.getDocs(fsMod.collection(db, 'shares', sh.id, 'items'));
+    await deleteRefsInBatches(items.docs.map((d) => d.ref));
+  }
+  await deleteRefsInBatches(shares.map((d) => d.ref));
+
+  onStep('Removing components…');
+  await deleteRefsInBatches((await owned('components')).map((d) => d.ref));
+  onStep('Removing collections…');
+  await deleteRefsInBatches((await owned('collections')).map((d) => d.ref));
+
+  onStep('Writing the account record…');
+  await fsMod.setDoc(fsMod.doc(db, 'users', user.uid), {
+    uid: user.uid,
+    displayName: user.displayName,
+    createdAt: user.createdAt || null,
+    accountDeleted: true,
+    deletedAt: Date.now(),
+    updatedAt: Date.now()
+  });
+}

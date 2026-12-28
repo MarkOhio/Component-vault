@@ -54,3 +54,10 @@ export function isHttpUrl(value) {
 export function safeUrl(value) {
   return isHttpUrl(value) ? String(value).trim() : '';
 }
+
+/** Cover images may be an http(s) URL or a small PNG/JPEG data URL produced by our own re-encoder. */
+export function isSafeImageSrc(value) {
+  const v = String(value || '');
+  if (isHttpUrl(v)) return true;
+  return /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 450000;
+}

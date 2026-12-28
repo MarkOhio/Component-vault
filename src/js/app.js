@@ -5,7 +5,8 @@ import { initSyncListeners, startSync, stopSync, adoptGuestData } from './storag
 import { watchAuth, isFirebaseConfigured, logout } from './firebase/authService.js';
 import { loadShares } from './sharing/shareService.js';
 import { onRoute, navigate } from './router.js';
-import { icons, toast, openMenu } from './ui.js';
+import { icons, toast, openMenu, reveal } from './ui.js';
+import { triggerSync } from './syncActions.js';
 import { openComponentEditor } from './components/componentEditor.js';
 import { openAuthDialog } from './authDialog.js';
 import { openConflictDialog } from './syncDialog.js';
@@ -13,19 +14,22 @@ import { escapeHtml } from './utils/sanitization.js';
 import { throttleRaf, formatRelative, friendlyError } from './utils/helpers.js';
 import { mountDashboard } from '../pages/dashboard.js';
 import { mountLibrary } from '../pages/library.js';
-import { mountFavourites } from '../pages/favourites.js';
 import { mountRecent } from '../pages/recent.js';
 import { mountCollections } from '../pages/collections.js';
 import { mountShared } from '../pages/shared.js';
 import { mountSettings } from '../pages/settings.js';
 import { mountPublicShare } from '../pages/publicShare.js';
 
-const ROUTES = { dashboard: mountDashboard, library: mountLibrary, favourites: mountFavourites, recent: mountRecent, collections: mountCollections, shared: mountShared, settings: mountSettings, s: mountPublicShare };
+const mountFavouritesRedirect = () => {
+  location.replace('#/library?filter=favourites');
+  return { update() {}, destroy() {} };
+};
+
+const ROUTES = { dashboard: mountDashboard, library: mountLibrary, favourites: mountFavouritesRedirect, recent: mountRecent, collections: mountCollections, shared: mountShared, settings: mountSettings, s: mountPublicShare };
 
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard'],
   ['library', 'My components', 'library'],
-  ['favourites', 'Favourites', 'heart'],
   ['recent', 'Recent', 'clock'],
   ['collections', 'Collections', 'folder'],
   ['shared', 'Shared', 'share'],
@@ -34,12 +38,12 @@ const NAV = [
 
 const SYNC_LABEL = {
   local: ['Saved on this device', 'idle'],
-  offline: ['Offline. Changes are saved locally', 'warn'],
-  syncing: ['Synchronising…', 'busy'],
+  offline: ['Offline. Saved on this device. Will sync when you are back online.', 'warn'],
+  syncing: ['Syncing, connecting to Firebase…', 'busy'],
   pending: ['Changes waiting to sync', 'warn'],
   conflict: ['Conflicts need review', 'error'],
-  error: ['Sync error', 'error'],
-  synced: ['Up to date', 'ok']
+  error: ['Sync failed. Saved on this device. Will retry when your connection is better.', 'error'],
+  synced: ['Synced to Firebase', 'ok']
 };
 
 let page = null;
@@ -54,7 +58,7 @@ export function startApp() {
       <a class="brand" href="#/dashboard"><span class="logo">${icons.code}</span><b>Component Vault</b></a>
       <nav class="nav" data-nav>${NAV.map(([r, label, ico]) => `<a class="navitem" data-r="${r}" href="#/${r}">${icons[ico]}<span>${label}</span><em class="badge" data-badge="${r}"></em></a>`).join('')}</nav>
       <div class="navgroup"><p class="navlabel">Categories</p><div class="nav" data-cats></div></div>
-      <div class="sidefoot"><button class="syncpill" data-sync type="button"><i></i><span></span></button><button class="userchip" data-user type="button"></button></div>
+      <div class="sidefoot"><button class="syncpill" data-sync type="button"><i></i><span></span></button><button class="btn syncnow" data-syncnow type="button">${icons.sync}<span>Sync now</span></button><button class="userchip" data-user type="button"></button></div>
     </aside>
     <div class="scrim" id="scrim"></div>
     <div class="main">
@@ -90,6 +94,12 @@ export function startApp() {
     const [label] = SYNC_LABEL[s.sync.status];
     toast(`${label}${s.sync.error ? `: ${s.sync.error}` : ''}${s.sync.lastSyncAt ? `. Last sync ${formatRelative(s.sync.lastSyncAt)}.` : ''}`, s.sync.status === 'error' ? 'error' : 'info', 4500);
   };
+  let manualBusy = false;
+  q('[data-syncnow]').onclick = () =>
+    triggerSync((busy) => {
+      manualBusy = busy;
+      renderChrome();
+    });
   q('[data-user]').onclick = (e) => {
     const s = getState();
     if (!s.user) return openAuthDialog('login');
@@ -114,6 +124,7 @@ export function startApp() {
     app.querySelectorAll('[data-cat]').forEach((n) => n.classList.toggle('active', name === 'library' && route.params.cat === n.dataset.cat));
     window.scrollTo(0, 0);
     view.focus({ preventScroll: true });
+    reveal(view);
   };
 
   const renderChrome = () => {
@@ -122,7 +133,6 @@ export function startApp() {
       const b = q(`[data-badge=${r}]`);
       b.textContent = s[key].length || '';
     }
-    q('[data-badge=favourites]').textContent = s.components.filter((c) => c.isFavourite).length || '';
     const counts = {};
     s.components.forEach((c) => (counts[c.category] = (counts[c.category] || 0) + 1));
     const cats = allCategories().filter((c) => counts[c]);
@@ -136,6 +146,9 @@ export function startApp() {
     const pill = q('[data-sync]');
     pill.dataset.tone = tone;
     pill.querySelector('span').textContent = s.sync.status === 'pending' && s.sync.pending ? `${s.sync.pending} change${s.sync.pending === 1 ? '' : 's'} waiting to sync` : s.sync.status === 'conflict' ? `${s.sync.conflicts} conflict${s.sync.conflicts === 1 ? '' : 's'} to review` : label;
+    const sb = q('[data-syncnow]');
+    sb.classList.toggle('spinning', manualBusy || s.sync.status === 'syncing');
+    sb.querySelector('span').textContent = s.user ? (manualBusy || s.sync.status === 'syncing' ? 'Syncing…' : 'Sync now') : 'Sign in to sync';
     const u = q('[data-user]');
     const sigU = s.user ? s.user.uid + s.user.displayName : 'guest';
     if (u._sig !== sigU) {
@@ -149,6 +162,7 @@ export function startApp() {
   const tick = throttleRaf(() => {
     renderChrome();
     page?.update?.(getState());
+    reveal(view);
   });
   subscribe(tick);
   renderChrome();
@@ -161,7 +175,7 @@ export function startApp() {
   /* ---------- account scope ---------- */
   const switchScope = async (user) => {
     const token = ++authToken;
-    setState({ ready: false, user, scope: user ? `u-${user.uid}` : 'local', shares: [], components: [], collections: [], sync: { ...getState().sync, status: user ? 'syncing' : 'local', pending: 0, conflicts: 0, error: '' } });
+    setState({ ready: false, user, scope: user ? `u-${user.uid}` : 'local', shares: [], components: [], collections: [], sync: { ...getState().sync, status: user ? 'syncing' : 'local', pending: 0, conflicts: 0, error: '', initialLoaded: false } });
     loadPrefs();
     try {
       await loadAll(getState().scope);

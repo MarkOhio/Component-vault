@@ -7,6 +7,7 @@ import { openComponentDetail } from './componentDetail.js';
 import { openComponentEditor } from './componentEditor.js';
 import { openAddToCollection } from '../collections/collectionDialogs.js';
 import { exportComponentZip } from '../storage/importExport.js';
+import { openShareDialog } from '../sharing/shareDialog.js';
 
 export async function confirmAndDelete(id) {
   const c = getComponent(id);
@@ -64,7 +65,7 @@ export function createCard(c, ctx = {}) {
       <div class="thumbslot"></div>
     </div>
     <div class="cardbody">
-      <div class="cardtitle"><h3></h3><button class="iconbtn more" type="button" aria-label="More actions">${icons.more}</button></div>
+      <div class="cardtitle"><h3></h3><div class="cardtools"><button class="iconbtn sharebtn" type="button" aria-label="Share">${icons.share}</button><button class="iconbtn more" type="button" aria-label="More actions">${icons.more}</button></div></div>
       <div class="cardmeta"><span class="updated"></span><button class="quick" type="button">${icons.eye}<span>Preview</span></button></div>
     </div>`;
   const thumb = createThumb(c);
@@ -76,7 +77,7 @@ export function createCard(c, ctx = {}) {
   const open = (e) => openComponentDetail(state.id, { siblings: ctx.getSiblings?.(), origin: e && { x: e.clientX, y: e.clientY } });
 
   el.addEventListener('click', (e) => {
-    if (e.target.closest('.heart') || e.target.closest('.more')) return;
+    if (e.target.closest('.heart') || e.target.closest('.more') || e.target.closest('.sharebtn')) return;
     open(e);
   });
   el.addEventListener('keydown', (e) => {
@@ -88,6 +89,10 @@ export function createCard(c, ctx = {}) {
   heart.addEventListener('click', (e) => {
     e.stopPropagation();
     toggleFavourite(state.id);
+  });
+  el.querySelector('.sharebtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openShareDialog('component', state.id);
   });
   el.querySelector('.more').addEventListener('click', (e) => {
     e.stopPropagation();

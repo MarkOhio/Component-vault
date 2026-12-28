@@ -10,7 +10,7 @@ const state = {
   collections: [],
   shares: [],
   prefs: { theme: 'dark', defaultDevice: 'desktop', defaultCategory: 'Other', customCategories: [], updatedAt: 0 },
-  sync: { status: 'local', pending: 0, conflicts: 0, lastSyncAt: 0, error: '' },
+  sync: { status: 'local', pending: 0, conflicts: 0, lastSyncAt: 0, error: '', initialLoaded: false },
   online: typeof navigator !== 'undefined' ? navigator.onLine : true
 };
 
@@ -38,4 +38,11 @@ export function allCategories() {
   const custom = state.prefs.customCategories || [];
   const used = state.components.map((c) => c.category);
   return Array.from(new Set([...DEFAULT_CATEGORIES, ...custom, ...used]));
+}
+
+/** True while the library is still being read (local database or first cloud snapshot). */
+export function isLibraryLoading() {
+  const s = state;
+  if (!s.ready) return true;
+  return !!(s.user && !s.sync.initialLoaded && s.sync.status === 'syncing' && s.components.length === 0);
 }

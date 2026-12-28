@@ -3,6 +3,8 @@ import { escapeHtml } from '../utils/sanitization.js';
 import { getState } from '../state.js';
 import { createCollection, updateCollection, addToCollection, removeFromCollection, collectionsOf } from './collectionService.js';
 import { friendlyError } from '../utils/helpers.js';
+import { processCoverImage } from '../utils/image.js';
+import { isSafeImageSrc, isHttpUrl } from '../utils/sanitization.js';
 
 export function openCollectionForm(existing = null, { onSaved, initialComponentIds = [] } = {}) {
   const form = document.createElement('form');
@@ -10,16 +12,51 @@ export function openCollectionForm(existing = null, { onSaved, initialComponentI
   form.innerHTML = `
     <div class="field"><label for="colName">Name</label><input id="colName" required maxlength="100" placeholder="e.g. Landing page components" value="${escapeHtml(existing?.name || '')}"></div>
     <div class="field"><label for="colDesc">Description</label><textarea id="colDesc" rows="3" maxlength="400" placeholder="What belongs in this collection?">${escapeHtml(existing?.description || '')}</textarea></div>
-    <div class="field"><label for="colCover">Cover image URL (optional)</label><input id="colCover" type="url" placeholder="https://…" value="${escapeHtml(existing?.coverImage || '')}"><div class="hint">Leave empty to use a generated cover.</div></div>
+    <div class="field"><label>Cover image (optional)</label>
+      <div class="coverpick"><div class="coverprev" data-prev hidden></div>
+        <div class="coverctl"><label class="btn" for="colFile">${icons.upload}<span>Upload PNG or JPEG</span></label><input id="colFile" type="file" accept="image/png,image/jpeg" hidden>
+        <button type="button" class="btn" data-rmcover hidden>Remove</button></div></div>
+      <input id="colCover" type="url" placeholder="…or paste an image URL" value="${escapeHtml(isHttpUrl(existing?.coverImage) ? existing.coverImage : '')}">
+      <div class="hint">PNG or JPEG, under 5 MB. Uploads are resized, re-encoded and renamed automatically. Leave empty for a generated cover.</div><div class="err" data-err></div></div>
     <div class="formfoot"><button type="button" class="btn" data-cancel>Cancel</button><button class="btn primary" type="submit">${existing ? 'Save collection' : 'Create collection'}</button></div>`;
   const m = openModal({ title: existing ? 'Rename collection' : 'New collection', content: form, size: 'sm' });
   form.querySelector('[data-cancel]').onclick = m.close;
+  let cover = existing?.coverImage || '';
+  const paintCover = () => {
+    const prev = form.querySelector('[data-prev]');
+    prev.hidden = !cover || !isSafeImageSrc(cover);
+    prev.innerHTML = cover && isSafeImageSrc(cover) ? `<img alt="Cover preview" src="${escapeHtml(cover)}">` : '';
+    form.querySelector('[data-rmcover]').hidden = !cover;
+  };
+  paintCover();
+  form.querySelector('#colFile').addEventListener('change', async (e) => {
+    const err = form.querySelector('[data-err]');
+    err.textContent = '';
+    try {
+      const { dataUrl } = await processCoverImage(e.target.files[0]);
+      cover = dataUrl;
+      form.querySelector('#colCover').value = '';
+      paintCover();
+    } catch (er) {
+      err.textContent = friendlyError(er, 'That image could not be used.');
+    }
+    e.target.value = '';
+  });
+  form.querySelector('#colCover').addEventListener('input', (e) => {
+    cover = e.target.value.trim();
+    paintCover();
+  });
+  form.querySelector('[data-rmcover]').onclick = () => {
+    cover = '';
+    form.querySelector('#colCover').value = '';
+    paintCover();
+  };
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = {
       name: form.querySelector('#colName').value,
       description: form.querySelector('#colDesc').value,
-      coverImage: form.querySelector('#colCover').value.trim()
+      coverImage: cover
     };
     try {
       const col = existing ? await updateCollection(existing.id, data) : await createCollection({ ...data, componentIds: initialComponentIds });

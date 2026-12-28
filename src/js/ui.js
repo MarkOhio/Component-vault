@@ -35,6 +35,8 @@ export const icons = {
   alert: p('<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'),
   user: p('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
   image: p('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>'),
+  sync: p('<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>'),
+  shield: p('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
   layers: p('<path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/>')
 };
 
@@ -263,4 +265,56 @@ export function attachTilt(card) {
 
 export function skeleton(lines = 3) {
   return `<div class="skeleton-block">${Array.from({ length: lines }, () => '<div class="skeleton line"></div>').join('')}</div>`;
+}
+
+/**
+ * Press-and-hold confirmation. The button fills from the bottom while held and calls
+ * onComplete only when the hold finishes. Releasing early resets it. Keyboard: hold Space or Enter.
+ */
+export function holdToConfirm(btn, { ms = 5000, onComplete }) {
+  let raf = 0;
+  let start = 0;
+  let active = false;
+  const set = (v) => btn.style.setProperty('--hold', String(v));
+  const stop = (reset = true) => {
+    if (!active) return;
+    active = false;
+    cancelAnimationFrame(raf);
+    btn.classList.remove('holding');
+    if (reset) set(0);
+  };
+  const tick = (now) => {
+    const p = Math.min(1, (now - start) / ms);
+    set(p);
+    if (p >= 1) {
+      stop(false);
+      btn.classList.add('full');
+      Promise.resolve(onComplete()).finally(() => {
+        btn.classList.remove('full');
+        set(0);
+      });
+    } else raf = requestAnimationFrame(tick);
+  };
+  const begin = () => {
+    if (active || btn.disabled || btn.classList.contains('full')) return;
+    active = true;
+    start = performance.now();
+    btn.classList.add('holding');
+    raf = requestAnimationFrame(tick);
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    begin();
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, () => stop()));
+  btn.addEventListener('keydown', (e) => {
+    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+      e.preventDefault();
+      begin();
+    }
+  });
+  btn.addEventListener('keyup', () => stop());
+  btn.addEventListener('blur', () => stop());
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }

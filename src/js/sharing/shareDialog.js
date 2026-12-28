@@ -15,7 +15,7 @@ export function openShareDialog(type, resourceId) {
   const m = openModal({ title: `Share ${type === 'component' ? 'component' : 'collection'}`, content: root, size: 'md' });
 
   if (!isFirebaseConfigured) {
-    root.innerHTML = `<div class="notice warn">${icons.alert}<div><b>Sharing needs Firebase</b><p>This copy of Component Vault is running without a Firebase project, so public links cannot be created. Add your Firebase configuration (see README, "Firebase setup") and rebuild.</p></div></div><div class="formfoot"><button class="btn primary" data-ok>Close</button></div>`;
+    root.innerHTML = `<div class="notice warn">${icons.alert}<div><b>Sharing needs Firebase</b><p>This copy of Component Vault has no Firebase project, so public links cannot be created. Add your Firebase configuration (see README) and rebuild.</p></div></div><div class="formfoot"><button class="btn primary" data-ok>Close</button></div>`;
     root.querySelector('[data-ok]').onclick = m.close;
     return;
   }
@@ -29,39 +29,54 @@ export function openShareDialog(type, resourceId) {
     return;
   }
 
-  const render = () => {
+  let justCreated = '';
+  let formState = { expiry: 'never', showCode: false, date: '' };
+
+  const render = (error = '') => {
     const list = sharesFor(type, resourceId);
     root.innerHTML = `
-      <p class="muted">Anyone with the link can view “${escapeHtml(name)}” read-only, without signing in. Links expire or can be revoked at any time. ${type === 'collection' ? 'Collection links expose every component currently in the collection.' : ''}</p>
+      <p class="muted">Anyone with the link can view “${escapeHtml(name)}” read-only, without signing in. ${type === 'collection' ? 'A collection link shows every component currently in the collection. ' : ''}Links can expire or be revoked at any time.</p>
       <div class="twocol">
-        <div class="field"><label for="shExp">Link expires</label><select id="shExp">${EXPIRY_OPTIONS.map((o) => `<option value="${o.value}">${o.label}</option>`).join('')}</select></div>
-        <div class="field" data-custom hidden><label for="shDate">Expiry date</label><input id="shDate" type="datetime-local"></div>
+        <div class="field"><label for="shExp">Link expires</label><select id="shExp">${EXPIRY_OPTIONS.map((o) => `<option value="${o.value}" ${o.value === formState.expiry ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>
+        <div class="field" data-custom ${formState.expiry === 'custom' ? '' : 'hidden'}><label for="shDate">Expiry date</label><input id="shDate" type="datetime-local" value="${escapeHtml(formState.date)}"></div>
       </div>
+      <label class="check"><input type="checkbox" id="shCode" ${formState.showCode ? 'checked' : ''}><span><b>Let viewers see the code</b><small>Off: viewers see the live component only. On: they also get a code view and copy buttons. This only controls the interface. The component still runs in the viewer's browser, so share only code you are happy to expose.</small></span></label>
+      <div class="err" data-err>${escapeHtml(error)}</div>
       <div class="formfoot start"><button class="btn primary" data-create>${icons.link}<span>Create share link</span></button></div>
       <h3 class="sectiontitle">Links for this ${type}</h3>
       <div class="sharelist">${
         list.length
           ? list
               .map(
-                (sh) => `<div class="sharerow ${sh.status}">
-                  <div class="shareinfo"><input readonly value="${escapeHtml(shareUrl(sh.id))}" aria-label="Share link"><small><span class="pill ${sh.status}">${sh.status}</span> Created ${formatDate(sh.createdAt)} · ${sh.expiresAt ? `${sh.status === 'expired' ? 'Expired' : 'Expires'} ${formatDate(sh.expiresAt, true)}` : 'Never expires'}</small></div>
+                (sh) => `<div class="sharerow ${sh.status} ${sh.id === justCreated ? 'fresh' : ''}">
+                  <div class="shareinfo"><input readonly value="${escapeHtml(shareUrl(sh.id))}" aria-label="Share link"><small><span class="pill ${sh.status}">${sh.status}</span> ${sh.showCode ? 'Code visible' : 'Preview only'} · created ${formatDate(sh.createdAt)} · ${sh.expiresAt ? `${sh.status === 'expired' ? 'expired' : 'expires'} ${formatDate(sh.expiresAt, true)}` : 'never expires'}</small></div>
                   <div class="shareact">${sh.status === 'active' ? `<button class="btn" data-copy="${sh.id}">${icons.copy}<span>Copy</span></button><button class="btn danger" data-revoke="${sh.id}">Revoke</button>` : ''}</div></div>`
               )
               .join('')
           : '<p class="muted small">No links yet.</p>'
       }</div>`;
     const exp = root.querySelector('#shExp');
-    exp.onchange = () => (root.querySelector('[data-custom]').hidden = exp.value !== 'custom');
+    exp.onchange = () => {
+      formState.expiry = exp.value;
+      root.querySelector('[data-custom]').hidden = exp.value !== 'custom';
+    };
+    root.querySelector('#shDate').onchange = (e) => (formState.date = e.target.value);
+    root.querySelector('#shCode').onchange = (e) => (formState.showCode = e.target.checked);
+
     root.querySelector('[data-create]').onclick = async (e) => {
       const btn = e.currentTarget;
+      btn.classList.add('loading');
       btn.disabled = true;
+      btn.querySelector('span').textContent = 'Creating link…';
       try {
-        const res = await createShare({ type, resourceId, expiry: exp.value, customDate: root.querySelector('#shDate').value });
-        await copyText(res.url, 'Link created and copied');
+        const res = await createShare({ type, resourceId, expiry: formState.expiry, customDate: formState.date, showCode: formState.showCode });
+        justCreated = res.id;
+        render();
+        root.querySelector('.sharerow.fresh')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        copyText(res.url, 'Link created and copied');
       } catch (err) {
-        toast(friendlyError(err, 'Could not create the link.'), 'error');
+        render(friendlyError(err, 'Could not create the link.'));
       }
-      render();
     };
     root.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => copyText(shareUrl(b.dataset.copy), 'Link copied')));
     root.querySelectorAll('[data-revoke]').forEach(
@@ -81,5 +96,5 @@ export function openShareDialog(type, resourceId) {
   };
 
   root.innerHTML = skeleton(4);
-  loadShares().catch(() => {}).finally(render);
+  loadShares().catch(() => {}).finally(() => render());
 }

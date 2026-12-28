@@ -136,6 +136,7 @@ export function pluralise(n, one, many = one + 's') {
 
 export function friendlyError(err, fallback = 'Something went wrong. Please try again.') {
   const code = err?.code || '';
+  if (/database .*does not exist|\(default\)|datastore/i.test(err?.message || '')) return 'Your Firestore database does not exist yet. In the Firebase console open Firestore Database and create one (database ID "(default)", Native mode).';
   const map = {
     'auth/invalid-credential': 'Email or password is incorrect.',
     'auth/wrong-password': 'Email or password is incorrect.',

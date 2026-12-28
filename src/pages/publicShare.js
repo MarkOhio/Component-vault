@@ -35,23 +35,25 @@ export function mountPublicShare(root, { segments }) {
     }
   })();
 
-  function viewerHtml(item) {
-    const deps = parseDependencies(item.dependencies);
+  function viewerHtml(item, showCode) {
+    const deps = showCode ? parseDependencies(item.dependencies) : { tags: [], notes: [] };
     return `
       <div class="viewerhead"><div><span class="tag">${escapeHtml(item.category)}</span><h1>${escapeHtml(item.name)}</h1>${item.description ? `<p class="muted">${escapeHtml(item.description)}</p>` : ''}</div>
-        <div class="pageactions wrap"><button class="btn" data-full>${icons.expand}<span>Full-screen site preview</span></button></div></div>
-      <div class="dbar"><div class="segmented small"><button data-view="preview" class="active">Preview</button><button data-view="code">Code</button></div>
+        <div class="pageactions wrap">
+          ${showCode ? `<div class="viewtoggle" role="tablist" aria-label="View"><button data-view="preview" class="active" role="tab" aria-label="Preview" title="Preview">${icons.eye}</button><button data-view="code" role="tab" aria-label="Code" title="Code">${icons.code}</button></div>` : ''}
+          <button class="btn" data-full>${icons.expand}<span>Full-screen site preview</span></button></div></div>
+      <div class="dbar">
         <div class="devices">${Object.entries(DEVICES).map(([k, d]) => `<button class="devbtn" data-device="${k}">${icons[k]}<span>${d.label}</span></button>`).join('')}<button class="devbtn" data-rotate>${icons.rotate}</button></div>
         <span class="devstatus" data-status></span></div>
       <div class="stage tall" data-stage></div>
-      <div class="codepanel" data-code hidden></div>
+      ${showCode ? `<div class="codepanel" data-code hidden></div>
       <div class="dcopy"><div class="copygroup">
-        <button class="btn primary" data-copy="all">${icons.copy}<span>Copy everything</span></button><button class="btn" data-copy="html">HTML</button><button class="btn" data-copy="css">CSS</button><button class="btn" data-copy="js">JavaScript</button><button class="btn ai" data-copy="ai">${icons.sparkle}<span>Copy for AI</span></button></div></div>
+        <button class="btn primary" data-copy="all">${icons.copy}<span>Copy everything</span></button><button class="btn" data-copy="html">HTML</button><button class="btn" data-copy="css">CSS</button><button class="btn" data-copy="js">JavaScript</button><button class="btn ai" data-copy="ai">${icons.sparkle}<span>Copy for AI</span></button></div></div>` : ''}
       ${deps.tags.length || deps.notes.length ? `<div class="panel"><h2>Dependencies</h2><pre class="codeview"><code>${escapeHtml([...deps.tags.map((t) => t.url || t.tag), ...deps.notes].join('\n'))}</code></pre></div>` : ''}
       <p class="sandboxnote">${icons.check}<span>Code runs in an isolated sandbox. Updated ${formatDate(item.updatedAt)}.</span></p>`;
   }
 
-  function wireViewer(host, item) {
+  function wireViewer(host, item, showCode) {
     const q = (s) => host.querySelector(s);
     preview = new DevicePreview(q('[data-stage]'), item, {
       device: 'desktop',
@@ -64,15 +66,20 @@ export function mountPublicShare(root, { segments }) {
     host.querySelectorAll('[data-device]').forEach((b) => (b.onclick = () => preview.setDevice(b.dataset.device)));
     q('[data-rotate]').onclick = () => preview.rotate();
     q('[data-full]').onclick = () => openFullscreenPreview(item);
+    if (!showCode) return;
+
+    // Tabs mirror how the author stored it: one document, or separate HTML / CSS / JS.
+    const hasDoc = !!item.fullDocument?.trim();
     const parts = [
-      item.fullDocument?.trim() ? ['Document', item.fullDocument] : null,
-      !item.fullDocument?.trim() && item.html?.trim() ? ['HTML', item.html] : null,
-      !item.fullDocument?.trim() && item.css?.trim() ? ['CSS', item.css] : null,
-      !item.fullDocument?.trim() && item.js?.trim() ? ['JavaScript', item.js] : null
+      hasDoc && ['HTML document', item.fullDocument],
+      !hasDoc && item.html?.trim() && ['HTML', item.html],
+      !hasDoc && item.css?.trim() && ['CSS', item.css],
+      !hasDoc && item.js?.trim() && ['JavaScript', item.js],
+      item.dependencies?.trim() && ['Dependencies', item.dependencies]
     ].filter(Boolean);
     let tab = parts[0]?.[0];
     const paint = () => {
-      q('[data-code]').innerHTML = `<div class="segmented small">${parts.map((p) => `<button data-ct="${p[0]}" class="${p[0] === tab ? 'active' : ''}">${p[0]}</button>`).join('')}</div><pre class="codeview" tabindex="0"><code>${escapeHtml((parts.find((p) => p[0] === tab)?.[1] || '').slice(0, 300000))}</code></pre>`;
+      q('[data-code]').innerHTML = `<div class="segmented small">${parts.map((p) => `<button data-ct="${escapeHtml(p[0])}" class="${p[0] === tab ? 'active' : ''}">${escapeHtml(p[0])}</button>`).join('')}</div><pre class="codeview" tabindex="0"><code>${escapeHtml((parts.find((p) => p[0] === tab)?.[1] || '').slice(0, 300000))}</code></pre>`;
       q('[data-code]').querySelectorAll('[data-ct]').forEach((b) => (b.onclick = () => ((tab = b.dataset.ct), paint())));
     };
     paint();
@@ -83,6 +90,7 @@ export function mountPublicShare(root, { segments }) {
           host.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('active', x === b));
           q('[data-stage]').hidden = code;
           q('[data-code]').hidden = !code;
+          host.querySelector('.devices')?.classList.toggle('dim', code);
           if (!code) requestAnimationFrame(() => preview.fit());
         })
     );
@@ -96,9 +104,10 @@ export function mountPublicShare(root, { segments }) {
     );
   }
 
-  function renderComponent(item) {
-    body.innerHTML = `<div class="viewer">${viewerHtml(item)}</div>`;
-    wireViewer(body.querySelector('.viewer'), item);
+  function renderComponent(item, share) {
+    const showCode = !!share.showCode;
+    body.innerHTML = `<div class="viewer">${viewerHtml(item, showCode)}</div>`;
+    wireViewer(body.querySelector('.viewer'), item, showCode);
   }
 
   function renderCollection(share, items) {
@@ -113,13 +122,13 @@ export function mountPublicShare(root, { segments }) {
       const open = () => {
         const host = document.createElement('div');
         host.className = 'viewer';
-        host.innerHTML = viewerHtml(item);
+        host.innerHTML = viewerHtml(item, !!share.showCode);
         let inner;
         const m = openModal({ content: host, size: 'xl', className: 'detailmodal viewermodal', headless: true });
         host.insertAdjacentHTML('afterbegin', `<button class="iconbtn floatclose" data-x aria-label="Close">${icons.close}</button>`);
         host.querySelector('[data-x]').onclick = m.close;
         const saved = preview;
-        wireViewer(host, item);
+        wireViewer(host, item, !!share.showCode);
         inner = preview;
         preview = saved;
         const close = m.close;
