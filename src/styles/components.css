@@ -227,3 +227,30 @@ textarea.code.short { min-height: 80px; }
 .holdlabel { position: relative; z-index: 1; }
 .holdbtn.holding, .holdbtn.full { color: #fff; }
 .holdbtn:focus-visible { outline: 2px solid var(--danger); outline-offset: 3px; }
+
+/* ---------- extra files in the editor ---------- */
+.filegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.filegrid:empty { display: none; }
+.filegrid .filebox:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.filebox { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.filehead { display: flex; align-items: center; gap: 8px; }
+.filehead b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 13px; }
+.filehead .kind { margin-right: auto; padding: 1px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 11px; }
+.filehead .iconbtn { width: 28px; height: 28px; }
+.addfile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.addfile .inline { flex: 1 1 320px; }
+.addfile .inline input { flex: 1; }
+@media (max-width: 720px) { .filegrid { grid-template-columns: 1fr; } }
+
+/* ---------- fullscreen controls: expanded, then compact ---------- */
+.full-controls { transition: opacity 0.3s, padding 0.3s, background 0.3s, border-color 0.3s; }
+.full-controls .closex, .full-controls .full-switch { display: none; }
+.full-controls.compact { padding: 4px; gap: 4px; opacity: 0.45; background: rgba(11, 13, 20, 0.6); }
+.full-controls.compact:hover, .full-controls.compact:focus-within { opacity: 1; }
+.full-controls.compact .full-label, .full-controls.compact .full-mode, .full-controls.compact .closetext { display: none; }
+.full-controls.compact .closex, .full-controls.compact .full-switch { display: grid; }
+.full-controls.compact .full-close { width: 36px; min-height: 36px; padding: 0; border-radius: 50%; }
+.full-controls.compact .full-switch { color: #cfd4e6; }
+.full-controls .full-mode { background: rgba(255, 255, 255, 0.06); }
+.nocopy, .nocopy * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.check.disabled { opacity: 0.55; cursor: not-allowed; }

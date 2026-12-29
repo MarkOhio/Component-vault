@@ -95,7 +95,7 @@ async function deleteRefsInBatches(refs) {
 /**
  * Deletes every record the user owns. Share snapshots go first (their rules need the parent share to
  * exist), then shares, components and collections. Finally the profile document is REPLACED by a minimal
- * retention record (uid, username, created and deleted timestamps). Email, photo and preferences are removed.
+ * retention record (user id, email, created and deleted timestamps). Display name, photo and preferences are removed.
  */
 export async function deleteAllUserData(user, onStep = () => {}) {
   const { db, fsMod } = await getFirebase();
@@ -117,7 +117,7 @@ export async function deleteAllUserData(user, onStep = () => {}) {
   onStep('Writing the account record…');
   await fsMod.setDoc(fsMod.doc(db, 'users', user.uid), {
     uid: user.uid,
-    displayName: user.displayName,
+    email: user.email || null,
     createdAt: user.createdAt || null,
     accountDeleted: true,
     deletedAt: Date.now(),

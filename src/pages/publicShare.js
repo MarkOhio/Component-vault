@@ -1,7 +1,7 @@
 // Public, read-only viewer for share links (#/s/<shareId>). Works without signing in.
 import { fetchPublicShare } from '../js/sharing/shareService.js';
 import { isFirebaseConfigured } from '../js/firebase/firebaseConfig.js';
-import { DevicePreview, DEVICES, openFullscreenPreview, createThumb, copyEverything, copyHtml, copyCss, copyJs, buildAiPrompt, parseDependencies } from '../js/components/componentPreview.js';
+import { DevicePreview, DEVICES, openFullscreenPreview, createThumb, copyEverything, copyHtml, copyCss, copyJs, buildAiPrompt, parseDependencies, extraFilesOf } from '../js/components/componentPreview.js';
 import { copyText } from '../js/utils/clipboard.js';
 import { icons, openModal, toast, skeleton } from '../js/ui.js';
 import { escapeHtml } from '../js/utils/sanitization.js';
@@ -35,25 +35,27 @@ export function mountPublicShare(root, { segments }) {
     }
   })();
 
-  function viewerHtml(item, showCode) {
+  function viewerHtml(item, opts) {
+    const { showCode, allowCopy } = opts;
     const deps = showCode ? parseDependencies(item.dependencies) : { tags: [], notes: [] };
     return `
       <div class="viewerhead"><div><span class="tag">${escapeHtml(item.category)}</span><h1>${escapeHtml(item.name)}</h1>${item.description ? `<p class="muted">${escapeHtml(item.description)}</p>` : ''}</div>
         <div class="pageactions wrap">
           ${showCode ? `<div class="viewtoggle" role="tablist" aria-label="View"><button data-view="preview" class="active" role="tab" aria-label="Preview" title="Preview">${icons.eye}</button><button data-view="code" role="tab" aria-label="Code" title="Code">${icons.code}</button></div>` : ''}
-          <button class="btn" data-full>${icons.expand}<span>Full-screen site preview</span></button></div></div>
+          <button class="btn" data-full>${icons.expand}<span>Full-screen preview</span></button></div></div>
       <div class="dbar">
         <div class="devices">${Object.entries(DEVICES).map(([k, d]) => `<button class="devbtn" data-device="${k}">${icons[k]}<span>${d.label}</span></button>`).join('')}<button class="devbtn" data-rotate>${icons.rotate}</button></div>
         <span class="devstatus" data-status></span></div>
       <div class="stage tall" data-stage></div>
-      ${showCode ? `<div class="codepanel" data-code hidden></div>
-      <div class="dcopy"><div class="copygroup">
+      ${showCode ? `<div class="codepanel ${allowCopy ? '' : 'nocopy'}" data-code hidden></div>` : ''}
+      ${allowCopy ? `<div class="dcopy"><div class="copygroup">
         <button class="btn primary" data-copy="all">${icons.copy}<span>Copy everything</span></button><button class="btn" data-copy="html">HTML</button><button class="btn" data-copy="css">CSS</button><button class="btn" data-copy="js">JavaScript</button><button class="btn ai" data-copy="ai">${icons.sparkle}<span>Copy for AI</span></button></div></div>` : ''}
       ${deps.tags.length || deps.notes.length ? `<div class="panel"><h2>Dependencies</h2><pre class="codeview"><code>${escapeHtml([...deps.tags.map((t) => t.url || t.tag), ...deps.notes].join('\n'))}</code></pre></div>` : ''}
       <p class="sandboxnote">${icons.check}<span>Code runs in an isolated sandbox. Updated ${formatDate(item.updatedAt)}.</span></p>`;
   }
 
-  function wireViewer(host, item, showCode) {
+  function wireViewer(host, item, opts) {
+    const { showCode, allowCopy, showDemoSite } = opts;
     const q = (s) => host.querySelector(s);
     preview = new DevicePreview(q('[data-stage]'), item, {
       device: 'desktop',
@@ -65,7 +67,7 @@ export function mountPublicShare(root, { segments }) {
     });
     host.querySelectorAll('[data-device]').forEach((b) => (b.onclick = () => preview.setDevice(b.dataset.device)));
     q('[data-rotate]').onclick = () => preview.rotate();
-    q('[data-full]').onclick = () => openFullscreenPreview(item);
+    q('[data-full]').onclick = () => openFullscreenPreview(item, { mode: showDemoSite ? 'site' : 'plain', allowSwitch: !!showDemoSite });
     if (!showCode) return;
 
     // Tabs mirror how the author stored it: one document, or separate HTML / CSS / JS.
@@ -75,6 +77,7 @@ export function mountPublicShare(root, { segments }) {
       !hasDoc && item.html?.trim() && ['HTML', item.html],
       !hasDoc && item.css?.trim() && ['CSS', item.css],
       !hasDoc && item.js?.trim() && ['JavaScript', item.js],
+      ...extraFilesOf(item).map((f) => [f.name, f.content]),
       item.dependencies?.trim() && ['Dependencies', item.dependencies]
     ].filter(Boolean);
     let tab = parts[0]?.[0];
@@ -94,6 +97,11 @@ export function mountPublicShare(root, { segments }) {
           if (!code) requestAnimationFrame(() => preview.fit());
         })
     );
+    if (!allowCopy) {
+      // Readable but not copyable: no buttons, no selection, no context menu. Interface only, not DRM.
+      const panel = q('[data-code]');
+      ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach((ev) => panel.addEventListener(ev, (e) => e.preventDefault()));
+    }
     host.querySelectorAll('[data-copy]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -104,10 +112,12 @@ export function mountPublicShare(root, { segments }) {
     );
   }
 
+  const flags = (share) => ({ showCode: !!share.showCode, allowCopy: !!share.showCode && !!share.allowCopy, showDemoSite: !!share.showDemoSite });
+
   function renderComponent(item, share) {
-    const showCode = !!share.showCode;
-    body.innerHTML = `<div class="viewer">${viewerHtml(item, showCode)}</div>`;
-    wireViewer(body.querySelector('.viewer'), item, showCode);
+    const opts = flags(share);
+    body.innerHTML = `<div class="viewer">${viewerHtml(item, opts)}</div>`;
+    wireViewer(body.querySelector('.viewer'), item, opts);
   }
 
   function renderCollection(share, items) {
@@ -122,13 +132,13 @@ export function mountPublicShare(root, { segments }) {
       const open = () => {
         const host = document.createElement('div');
         host.className = 'viewer';
-        host.innerHTML = viewerHtml(item, !!share.showCode);
+        host.innerHTML = viewerHtml(item, flags(share));
         let inner;
         const m = openModal({ content: host, size: 'xl', className: 'detailmodal viewermodal', headless: true });
         host.insertAdjacentHTML('afterbegin', `<button class="iconbtn floatclose" data-x aria-label="Close">${icons.close}</button>`);
         host.querySelector('[data-x]').onclick = m.close;
         const saved = preview;
-        wireViewer(host, item, !!share.showCode);
+        wireViewer(host, item, flags(share));
         inner = preview;
         preview = saved;
         const close = m.close;

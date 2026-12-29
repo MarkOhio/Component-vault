@@ -1,6 +1,24 @@
 import { isHttpUrl } from './sanitization.js';
 
-export const LIMITS = { name: 120, description: 600, code: 600_000, asset: 3 * 1024 * 1024 };
+export const LIMITS = { name: 120, description: 600, code: 600_000, asset: 3 * 1024 * 1024, files: 20, fileName: 40, totalCode: 900_000 };
+
+/** Clean a user-supplied file name: letters, digits, dot, dash, underscore. */
+export function cleanFileName(name) {
+  return String(name || '').trim().replace(/\s+/g, '-').replace(/[^\w.\-]/g, '').replace(/^\.+/, '').replace(/\.{2,}/g, '.').slice(0, LIMITS.fileName);
+}
+
+export function cleanExtraFiles(list) {
+  const seen = new Set();
+  const out = [];
+  for (const f of Array.isArray(list) ? list : []) {
+    const name = cleanFileName(f?.name);
+    if (!name || seen.has(name.toLowerCase()) || typeof f.content !== 'string') continue;
+    seen.add(name.toLowerCase());
+    out.push({ id: typeof f.id === 'string' && f.id ? f.id : name, name, content: f.content.slice(0, LIMITS.code) });
+    if (out.length >= LIMITS.files) break;
+  }
+  return out;
+}
 
 export function validateEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
@@ -16,11 +34,14 @@ export function validateComponentInput(data) {
   if (!data.name || !data.name.trim()) errors.name = 'Give the component a name.';
   else if (data.name.length > LIMITS.name) errors.name = `Keep the name under ${LIMITS.name} characters.`;
   if (!data.category || !data.category.trim()) errors.category = 'Choose a category.';
-  const hasCode = [data.fullDocument, data.html, data.css, data.js].some((s) => s && s.trim());
-  if (!hasCode) errors.code = 'Add some code: a full HTML document, or at least HTML or CSS.';
+  const extras = Array.isArray(data.extraFiles) ? data.extraFiles : [];
+  const hasCode = [data.fullDocument, data.html, data.css, data.js, ...extras.map((f) => f.content)].some((s) => s && s.trim());
+  if (!hasCode) errors.code = 'Add some code: a full HTML document, or code in at least one file.';
   for (const key of ['fullDocument', 'html', 'css', 'js']) {
     if ((data[key] || '').length > LIMITS.code) errors[key] = 'This field is too large (limit 600 KB).';
   }
+  const total = [data.fullDocument, data.html, data.css, data.js, ...extras.map((f) => f.content)].reduce((n, x) => n + (x || '').length, 0);
+  if (total > LIMITS.totalCode) errors.code = 'The files together are too large (limit about 900 KB).';
   return { ok: Object.keys(errors).length === 0, errors };
 }
 
@@ -41,6 +62,7 @@ export function validateImportedComponent(obj) {
     js: str(obj.js),
     fullDocument: str(obj.fullDocument),
     dependencies: str(obj.dependencies),
+    extraFiles: cleanExtraFiles(obj.extraFiles),
     isFavourite: obj.isFavourite === true,
     assetReferences: Array.isArray(obj.assetReferences)
       ? obj.assetReferences
@@ -57,7 +79,7 @@ export function validateImportedComponent(obj) {
     createdAt: Number(obj.createdAt) || Date.now(),
     updatedAt: Number(obj.updatedAt) || Date.now()
   };
-  if (![value.html, value.css, value.js, value.fullDocument].some((s) => s.trim())) {
+  if (![value.html, value.css, value.js, value.fullDocument, ...value.extraFiles.map((f) => f.content)].some((s) => s.trim())) {
     errors.push(`"${name || 'Untitled'}" has no code.`);
   }
   for (const k of ['html', 'css', 'js', 'fullDocument']) {

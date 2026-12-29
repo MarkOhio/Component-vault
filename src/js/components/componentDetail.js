@@ -2,7 +2,7 @@ import { openModal, icons, openMenu, toast } from '../ui.js';
 import { escapeHtml } from '../utils/sanitization.js';
 import { getState, subscribe } from '../state.js';
 import { getComponent, toggleFavourite, duplicateComponent } from './componentService.js';
-import { DevicePreview, DEVICES, openFullscreenPreview, copyEverything, copyHtml, copyCss, copyJs, buildAiPrompt } from './componentPreview.js';
+import { DevicePreview, DEVICES, openFullscreenPreview, copyEverything, copyHtml, copyCss, copyJs, buildAiPrompt, extraFilesOf } from './componentPreview.js';
 import { copyText } from '../utils/clipboard.js';
 import { openComponentEditor } from './componentEditor.js';
 import { openShareDialog } from '../sharing/shareDialog.js';
@@ -39,7 +39,7 @@ export function openComponentDetail(id, { siblings = [], origin } = {}) {
         <button class="devbtn" data-rotate aria-label="Rotate device" title="Rotate">${icons.rotate}</button>
       </div>
       <span class="devstatus" data-status aria-live="polite"></span>
-      <button class="btn" data-full>${icons.expand}<span>Full-screen site preview</span></button>
+      <button class="btn" data-full>${icons.expand}<span>Full-screen preview</span></button>
     </div>
     <div class="dbody">
       <div class="stage" data-stage></div>
@@ -85,6 +85,7 @@ export function openComponentDetail(id, { siblings = [], origin } = {}) {
       !c.fullDocument?.trim() && c.html?.trim() && ['HTML', c.html],
       !c.fullDocument?.trim() && c.css?.trim() && ['CSS', c.css],
       !c.fullDocument?.trim() && c.js?.trim() && ['JavaScript', c.js],
+      ...extraFilesOf(c).map((f) => [f.name, f.content]),
       c.dependencies?.trim() && ['Dependencies', c.dependencies],
       (c.assetReferences || []).length && ['Assets', (c.assetReferences || []).map((a) => `${a.name}${a.url ? '  ' + a.url : '  (uploaded)'}  →  {{asset:${a.name}}}`).join('\n')]
     ].filter(Boolean);

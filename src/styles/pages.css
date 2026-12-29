@@ -48,3 +48,18 @@
 .viewerhead h1 { margin: 8px 0 4px; }
 .floatclose { position: absolute; top: -4px; right: -4px; z-index: 5; }
 .viewer .dbar, .viewer .dcopy { padding-left: 0; padding-right: 0; border: 0; }
+
+/* ---------- terms gate and legal pages ---------- */
+.termsgate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: var(--bg); background-image: radial-gradient(800px 420px at 80% -10%, rgba(136, 124, 255, 0.2), transparent 60%); }
+.termsbox { display: flex; flex-direction: column; gap: 14px; width: min(760px, 100%); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--border-hi); border-radius: var(--r-xl); background: linear-gradient(180deg, var(--surface-2), var(--surface)); box-shadow: var(--hi), var(--sh-3); }
+.termsbox.narrow { width: min(520px, 100%); }
+.termsscroll { overflow-y: auto; min-height: 120px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--recess); }
+.legaldoc h2, .termsscroll h2 { margin: 6px 0 2px; font-size: 20px; }
+.legaldoc h3, .termsscroll h3 { margin: 16px 0 4px; font-size: 14px; }
+.legaldoc p, .legaldoc li, .termsscroll p, .termsscroll li { color: var(--text-2); font-size: 13.5px; line-height: 1.6; }
+.legaldoc ul, .termsscroll ul { padding-left: 20px; }
+.legaldoc { max-width: 820px; }
+.draftflag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: rgba(242, 184, 75, 0.15); color: var(--warn) !important; font-size: 11px !important; font-weight: 700; letter-spacing: 0.04em; }
+.legallinks { font-size: 12px; color: var(--text-2); padding: 0 10px; }
+.legallinks a:hover { color: var(--accent-2); }
+@media (max-width: 720px) { .termsbox { padding: 16px; } }

@@ -32,7 +32,7 @@ export function mountSettings(root) {
       <section class="panel reveal" data-links hidden><h2>Shared links</h2><p class="muted small">Immediately disables every link that is currently active. Nobody can open them again. You can create new links later.</p>
         <div class="btnrow"><button class="btn danger" data-kill>${icons.link}<span>Kill all links</span></button></div></section>
       <section class="panel reveal danger-zone" data-danger hidden><h2>Delete my account</h2>
-        <p class="muted small">Permanently deletes your components, collections, share links and sign-in account from our database and from this device. Export your data first. We keep only a minimal record that an account existed: your user ID, username, and the creation and deletion dates.</p>
+        <p class="muted small">Permanently deletes your components, collections, share links and sign-in account from our database and from this device. Export your data first. We keep only a minimal record that an account existed: your email address and the account creation and deletion dates (see the Privacy Policy).</p>
         <button class="holdbtn" type="button" data-hold><span class="holdlabel">Press and hold to delete</span></button></section>
     </div>`;
   const q = (s) => root.querySelector(s);

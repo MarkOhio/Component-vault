@@ -19,13 +19,15 @@ import { mountCollections } from '../pages/collections.js';
 import { mountShared } from '../pages/shared.js';
 import { mountSettings } from '../pages/settings.js';
 import { mountPublicShare } from '../pages/publicShare.js';
+import { mountTerms, mountPrivacy } from '../pages/legal.js';
+import { showTermsGate, recordTermsAcceptance } from './termsGate.js';
 
 const mountFavouritesRedirect = () => {
   location.replace('#/library?filter=favourites');
   return { update() {}, destroy() {} };
 };
 
-const ROUTES = { dashboard: mountDashboard, library: mountLibrary, favourites: mountFavouritesRedirect, recent: mountRecent, collections: mountCollections, shared: mountShared, settings: mountSettings, s: mountPublicShare };
+const ROUTES = { dashboard: mountDashboard, library: mountLibrary, favourites: mountFavouritesRedirect, recent: mountRecent, collections: mountCollections, shared: mountShared, settings: mountSettings, terms: mountTerms, privacy: mountPrivacy, s: mountPublicShare };
 
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard'],
@@ -58,7 +60,7 @@ export function startApp() {
       <a class="brand" href="#/dashboard"><span class="logo">${icons.code}</span><b>Component Vault</b></a>
       <nav class="nav" data-nav>${NAV.map(([r, label, ico]) => `<a class="navitem" data-r="${r}" href="#/${r}">${icons[ico]}<span>${label}</span><em class="badge" data-badge="${r}"></em></a>`).join('')}</nav>
       <div class="navgroup"><p class="navlabel">Categories</p><div class="nav" data-cats></div></div>
-      <div class="sidefoot"><button class="syncpill" data-sync type="button"><i></i><span></span></button><button class="btn syncnow" data-syncnow type="button">${icons.sync}<span>Sync now</span></button><button class="userchip" data-user type="button"></button></div>
+      <div class="sidefoot"><p class="legallinks"><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p><button class="syncpill" data-sync type="button"><i></i><span></span></button><button class="btn syncnow" data-syncnow type="button">${icons.sync}<span>Sync now</span></button><button class="userchip" data-user type="button"></button></div>
     </aside>
     <div class="scrim" id="scrim"></div>
     <div class="main">
@@ -117,6 +119,7 @@ export function startApp() {
     const name = ROUTES[route.name] ? route.name : 'dashboard';
     routeName = name;
     app.classList.toggle('public', name === 's');
+    if (name !== 's' && !document.querySelector('.termsgate')) showTermsGate(app);
     view.innerHTML = '';
     view.className = 'view';
     page = ROUTES[name](view, route);
@@ -167,6 +170,7 @@ export function startApp() {
   subscribe(tick);
   renderChrome();
 
+  showTermsGate(app);
   initSyncListeners();
   window.addEventListener('online', () => setState({ online: true }));
   window.addEventListener('offline', () => setState({ online: false }));
@@ -187,6 +191,7 @@ export function startApp() {
     if (user) {
       await adoptGuestData(user).catch(() => {});
       await startSync(user);
+      recordTermsAcceptance(user);
       loadShares().catch(() => {});
     } else {
       stopSync();

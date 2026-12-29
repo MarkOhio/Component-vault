@@ -1,7 +1,7 @@
 import { getState } from '../state.js';
 import { save, remove } from '../storage/repository.js';
 import { uid } from '../utils/helpers.js';
-import { validateComponentInput } from '../utils/validation.js';
+import { validateComponentInput, cleanExtraFiles } from '../utils/validation.js';
 
 const currentOwner = () => getState().user?.uid || 'local';
 
@@ -31,6 +31,7 @@ export async function createComponent(data) {
     description: (data.description || '').trim(),
     category: data.category.trim(),
     ...normalizeSource(data),
+    extraFiles: cleanExtraFiles(data.extraFiles),
     dependencies: data.dependencies || '',
     assetReferences: data.assetReferences || [],
     isFavourite: !!data.isFavourite,
@@ -53,6 +54,7 @@ export async function updateComponent(id, data) {
     description: (data.description || '').trim(),
     category: data.category.trim(),
     ...normalizeSource(data),
+    extraFiles: cleanExtraFiles(data.extraFiles),
     dependencies: data.dependencies || '',
     assetReferences: data.assetReferences || [],
     updatedAt: Date.now()
@@ -103,7 +105,7 @@ export function filterComponents(list, { search = '', filter = 'all', category =
   if (category) out = out.filter((c) => c.category === category);
   if (q) {
     out = out.filter((c) =>
-      [c.name, c.category, c.description, c.dependencies, ...(c.assetReferences || []).map((a) => a.name)].some((v) => (v || '').toLowerCase().includes(q))
+      [c.name, c.category, c.description, c.dependencies, ...(c.assetReferences || []).map((a) => a.name), ...(c.extraFiles || []).map((f) => f.name)].some((v) => (v || '').toLowerCase().includes(q))
     );
   }
   const by = {

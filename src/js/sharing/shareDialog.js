@@ -30,7 +30,7 @@ export function openShareDialog(type, resourceId) {
   }
 
   let justCreated = '';
-  let formState = { expiry: 'never', showCode: false, date: '' };
+  let formState = { expiry: 'never', showCode: false, allowCopy: false, showDemoSite: false, date: '' };
 
   const render = (error = '') => {
     const list = sharesFor(type, resourceId);
@@ -40,7 +40,12 @@ export function openShareDialog(type, resourceId) {
         <div class="field"><label for="shExp">Link expires</label><select id="shExp">${EXPIRY_OPTIONS.map((o) => `<option value="${o.value}" ${o.value === formState.expiry ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>
         <div class="field" data-custom ${formState.expiry === 'custom' ? '' : 'hidden'}><label for="shDate">Expiry date</label><input id="shDate" type="datetime-local" value="${escapeHtml(formState.date)}"></div>
       </div>
-      <label class="check"><input type="checkbox" id="shCode" ${formState.showCode ? 'checked' : ''}><span><b>Let viewers see the code</b><small>Off: viewers see the live component only. On: they also get a code view and copy buttons. This only controls the interface. The component still runs in the viewer's browser, so share only code you are happy to expose.</small></span></label>
+      <div class="checklist">
+        <label class="check"><input type="checkbox" id="shCode" ${formState.showCode ? 'checked' : ''}><span><b>Let viewers see the code</b><small>Adds a code view. Off means viewers only see the live component.</small></span></label>
+        <label class="check ${formState.showCode ? '' : 'disabled'}"><input type="checkbox" id="shCopy" ${formState.allowCopy && formState.showCode ? 'checked' : ''} ${formState.showCode ? '' : 'disabled'}><span><b>Let viewers copy the code</b><small>Shows the copy buttons and the AI prompt. If off, the code is readable but not selectable.</small></span></label>
+        <label class="check"><input type="checkbox" id="shDemo" ${formState.showDemoSite ? 'checked' : ''}><span><b>Offer the sample-website preview</b><small>Lets viewers also see the component inside the DeMARK sample page, not only on its own.</small></span></label>
+      </div>
+      <p class="hint">These options hide or show interface only. The component runs in the viewer's browser, so code you share can always be inspected by a determined person.</p>
       <div class="err" data-err>${escapeHtml(error)}</div>
       <div class="formfoot start"><button class="btn primary" data-create>${icons.link}<span>Create share link</span></button></div>
       <h3 class="sectiontitle">Links for this ${type}</h3>
@@ -49,7 +54,7 @@ export function openShareDialog(type, resourceId) {
           ? list
               .map(
                 (sh) => `<div class="sharerow ${sh.status} ${sh.id === justCreated ? 'fresh' : ''}">
-                  <div class="shareinfo"><input readonly value="${escapeHtml(shareUrl(sh.id))}" aria-label="Share link"><small><span class="pill ${sh.status}">${sh.status}</span> ${sh.showCode ? 'Code visible' : 'Preview only'} · created ${formatDate(sh.createdAt)} · ${sh.expiresAt ? `${sh.status === 'expired' ? 'expired' : 'expires'} ${formatDate(sh.expiresAt, true)}` : 'never expires'}</small></div>
+                  <div class="shareinfo"><input readonly value="${escapeHtml(shareUrl(sh.id))}" aria-label="Share link"><small><span class="pill ${sh.status}">${sh.status}</span> ${sh.showCode ? (sh.allowCopy ? 'Code visible, copy allowed' : 'Code visible, no copy') : 'Preview only'}${sh.showDemoSite ? ' · sample site on' : ''} · created ${formatDate(sh.createdAt)} · ${sh.expiresAt ? `${sh.status === 'expired' ? 'expired' : 'expires'} ${formatDate(sh.expiresAt, true)}` : 'never expires'}</small></div>
                   <div class="shareact">${sh.status === 'active' ? `<button class="btn" data-copy="${sh.id}">${icons.copy}<span>Copy</span></button><button class="btn danger" data-revoke="${sh.id}">Revoke</button>` : ''}</div></div>`
               )
               .join('')
@@ -61,7 +66,13 @@ export function openShareDialog(type, resourceId) {
       root.querySelector('[data-custom]').hidden = exp.value !== 'custom';
     };
     root.querySelector('#shDate').onchange = (e) => (formState.date = e.target.value);
-    root.querySelector('#shCode').onchange = (e) => (formState.showCode = e.target.checked);
+    root.querySelector('#shCode').onchange = (e) => {
+      formState.showCode = e.target.checked;
+      if (!formState.showCode) formState.allowCopy = false;
+      render();
+    };
+    root.querySelector('#shCopy').onchange = (e) => (formState.allowCopy = e.target.checked);
+    root.querySelector('#shDemo').onchange = (e) => (formState.showDemoSite = e.target.checked);
 
     root.querySelector('[data-create]').onclick = async (e) => {
       const btn = e.currentTarget;
@@ -69,7 +80,7 @@ export function openShareDialog(type, resourceId) {
       btn.disabled = true;
       btn.querySelector('span').textContent = 'Creating link…';
       try {
-        const res = await createShare({ type, resourceId, expiry: formState.expiry, customDate: formState.date, showCode: formState.showCode });
+        const res = await createShare({ type, resourceId, expiry: formState.expiry, customDate: formState.date, showCode: formState.showCode, allowCopy: formState.allowCopy, showDemoSite: formState.showDemoSite });
         justCreated = res.id;
         render();
         root.querySelector('.sharerow.fresh')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

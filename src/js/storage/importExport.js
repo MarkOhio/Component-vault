@@ -34,6 +34,7 @@ function componentEntries(c, base) {
     css: c.css || '',
     js: c.js || '',
     fullDocument: c.fullDocument || '',
+    extraFiles: c.extraFiles || [],
     dependencies: c.dependencies || '',
     assetReferences: assets,
     isFavourite: !!c.isFavourite,
@@ -49,6 +50,7 @@ function componentEntries(c, base) {
     if (c.css?.trim()) files.push({ path: `${base}/component.css`, data: c.css });
     if (c.js?.trim()) files.push({ path: `${base}/component.js`, data: c.js });
   }
+  for (const f of c.extraFiles || []) files.push({ path: `${base}/files/${sanitizeFileName(f.name, 'file')}`, data: f.content });
   if (c.dependencies?.trim()) files.push({ path: `${base}/dependencies.txt`, data: c.dependencies });
   return files;
 }
@@ -114,7 +116,7 @@ export function exportLibraryJson() {
     preferences: { defaultDevice: prefs.defaultDevice, defaultCategory: prefs.defaultCategory, customCategories: prefs.customCategories },
     components: components.map((c) => ({
       id: c.id, name: c.name, description: c.description, category: c.category, html: c.html, css: c.css, js: c.js,
-      fullDocument: c.fullDocument, dependencies: c.dependencies, isFavourite: c.isFavourite, assetReferences: c.assetReferences,
+      fullDocument: c.fullDocument, extraFiles: c.extraFiles || [], dependencies: c.dependencies, isFavourite: c.isFavourite, assetReferences: c.assetReferences,
       createdAt: c.createdAt, updatedAt: c.updatedAt
     })),
     collections: collections.map((k) => ({ id: k.id, name: k.name, description: k.description, coverImage: k.coverImage, componentIds: k.componentIds, createdAt: k.createdAt, updatedAt: k.updatedAt }))
@@ -140,7 +142,7 @@ export async function exportAccountJson() {
     exportedAt: Date.now(),
     account: user ? { uid: user.uid, displayName: user.displayName, email: user.email, createdAt: user.createdAt } : null,
     preferences: { theme: prefs.theme, defaultDevice: prefs.defaultDevice, defaultCategory: prefs.defaultCategory, customCategories: prefs.customCategories },
-    components: components.map((c) => ({ id: c.id, name: c.name, description: c.description, category: c.category, html: c.html, css: c.css, js: c.js, fullDocument: c.fullDocument, dependencies: c.dependencies, isFavourite: c.isFavourite, assetReferences: c.assetReferences, createdAt: c.createdAt, updatedAt: c.updatedAt })),
+    components: components.map((c) => ({ id: c.id, name: c.name, description: c.description, category: c.category, html: c.html, css: c.css, js: c.js, fullDocument: c.fullDocument, extraFiles: c.extraFiles || [], dependencies: c.dependencies, isFavourite: c.isFavourite, assetReferences: c.assetReferences, createdAt: c.createdAt, updatedAt: c.updatedAt })),
     collections: collections.map((k) => ({ id: k.id, name: k.name, description: k.description, coverImage: k.coverImage, componentIds: k.componentIds, createdAt: k.createdAt, updatedAt: k.updatedAt })),
     shareLinks: shares.map((x) => ({ id: x.id, type: x.resourceType, resourceId: x.resourceId, status: x.status, showCode: !!x.showCode, createdAt: x.createdAt, expiresAt: x.expiresAt, revokedAt: x.revokedAt }))
   };
@@ -150,7 +152,7 @@ export async function exportAccountJson() {
 
 /* ---------- parsing imports ---------- */
 
-const sourceHash = (c) => hashString([c.fullDocument, c.html, c.css, c.js].join('\u0000'));
+const sourceHash = (c) => hashString([c.fullDocument, c.html, c.css, c.js, ...(c.extraFiles || []).map((f) => f.name + '\u0001' + f.content)].join('\u0000'));
 
 async function parseZip(file) {
   let entries;

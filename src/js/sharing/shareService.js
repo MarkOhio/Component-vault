@@ -48,6 +48,7 @@ export function snapshotComponent(c) {
     css: c.css || '',
     js: c.js || '',
     fullDocument: c.fullDocument || '',
+    extraFiles: (c.extraFiles || []).map((f) => ({ id: f.id, name: f.name, content: f.content })),
     dependencies: c.dependencies || '',
     assetReferences: (c.assetReferences || []).filter((a) => a.url).map((a) => ({ id: a.id, name: a.name, type: a.type || '', size: a.size || 0, url: a.url })),
     createdAt: c.createdAt,
@@ -112,7 +113,7 @@ async function writeItems(shareId, items, removeIds = []) {
 
 const recentCreates = [];
 
-export async function createShare({ type, resourceId, expiry = 'never', customDate, showCode = false }) {
+export async function createShare({ type, resourceId, expiry = 'never', customDate, showCode = false, allowCopy = false, showDemoSite = false }) {
   needCloud();
   const nowT = Date.now();
   while (recentCreates.length && nowT - recentCreates[0] > 60000) recentCreates.shift();
@@ -139,6 +140,8 @@ export async function createShare({ type, resourceId, expiry = 'never', customDa
     createdAt: fsMod.Timestamp.now(),
     expiresAt: expiresMs ? fsMod.Timestamp.fromMillis(expiresMs) : null,
     showCode: !!showCode,
+    allowCopy: !!showCode && !!allowCopy,
+    showDemoSite: !!showDemoSite,
     revokedAt: null,
     isActive: true
   });
@@ -148,7 +151,7 @@ export async function createShare({ type, resourceId, expiry = 'never', customDa
   // Show the new link immediately, then confirm with the server in the background.
   setState({
     shares: [
-      { id, ownerId: getState().user.uid, resourceType: type, resourceId, accessType: 'public', ...want.meta, showCode: !!showCode, createdAt: Date.now(), expiresAt: expiresMs, revokedAt: null, isActive: true, status: 'active' },
+      { id, ownerId: getState().user.uid, resourceType: type, resourceId, accessType: 'public', ...want.meta, showCode: !!showCode, allowCopy: !!showCode && !!allowCopy, showDemoSite: !!showDemoSite, createdAt: Date.now(), expiresAt: expiresMs, revokedAt: null, isActive: true, status: 'active' },
       ...getState().shares.filter((x) => x.id !== id)
     ]
   });

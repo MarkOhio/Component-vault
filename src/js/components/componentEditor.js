@@ -3,7 +3,8 @@ import { escapeHtml } from '../utils/sanitization.js';
 import { getState, allCategories, setState } from '../state.js';
 import { createComponent, updateComponent, getComponent } from './componentService.js';
 import { uid, readFileAsDataUrl, friendlyError, mimeFromName } from '../utils/helpers.js';
-import { LIMITS } from '../utils/validation.js';
+import { LIMITS, cleanFileName } from '../utils/validation.js';
+import { fileKind } from './componentPreview.js';
 import { isHttpUrl, sanitizeFileName } from '../utils/sanitization.js';
 import { copyText } from '../utils/clipboard.js';
 import { savePrefs } from '../prefs.js';
@@ -12,6 +13,7 @@ export function openComponentEditor(id = null, { onSaved } = {}) {
   const existing = id ? getComponent(id) : null;
   const prefs = getState().prefs;
   let assets = (existing?.assetReferences || []).map((a) => ({ ...a }));
+  let files = (existing?.extraFiles || []).map((f) => ({ ...f }));
   let mode = existing ? (existing.fullDocument?.trim() ? 'full' : 'parts') : 'full';
 
   const form = document.createElement('form');
@@ -40,6 +42,12 @@ export function openComponentEditor(id = null, { onSaved } = {}) {
         <div class="field"><label for="eJs">JavaScript</label><textarea id="eJs" class="code" spellcheck="false" placeholder="document.querySelector(…)">${escapeHtml(existing?.js || '')}</textarea></div>
       </div>
     </div>
+    <div class="field"><label>More files</label>
+      <div class="filegrid" data-files></div>
+      <div class="addfile"><button type="button" class="btn" data-addfile>${icons.plus}<span>Add file</span></button>
+        <span class="inline" data-addrow hidden><input id="eFileName" maxlength="40" placeholder="e.g. theme.css, app.js, Hero.jsx" aria-label="New file name"><button type="button" class="btn primary" data-confirmfile>Add</button><button type="button" class="btn" data-cancelfile>Cancel</button></span></div>
+      <div class="err" data-err="files"></div>
+      <div class="hint">Add more CSS or JavaScript files, or React, TypeScript, Vue and other source files. CSS and JS files run in the preview. Other types are saved, shown in the Code tab and included when you copy, but have no live preview.</div></div>
     <div class="field"><label for="eDeps">External dependencies</label><textarea id="eDeps" class="code short" spellcheck="false" placeholder="One per line: a CSS or JS URL, a script/link tag, or a note.&#10;https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">${escapeHtml(existing?.dependencies || '')}</textarea><div class="hint">CSS and JS URLs are loaded in the preview. Other lines are kept as notes.</div></div>
 
     <div class="field"><label>Asset links (optional)</label>
@@ -68,6 +76,59 @@ export function openComponentEditor(id = null, { onSaved } = {}) {
     })
   );
   applyMode();
+
+  const kindLabel = (n) => ({ css: 'CSS', js: 'JavaScript', other: 'Source' }[fileKind(n)]);
+  const renderFiles = () => {
+    const host = q('[data-files]');
+    host.innerHTML = files
+      .map(
+        (f, i) => `<div class="filebox"><div class="filehead"><b>${escapeHtml(f.name)}</b><span class="kind">${kindLabel(f.name)}</span><button type="button" class="iconbtn" data-rmfile="${i}" aria-label="Remove ${escapeHtml(f.name)}">${icons.close}</button></div>
+          <textarea class="code" spellcheck="false" data-file="${i}" aria-label="${escapeHtml(f.name)} contents"></textarea></div>`
+      )
+      .join('');
+    host.querySelectorAll('textarea[data-file]').forEach((t) => {
+      t.value = files[Number(t.dataset.file)].content;
+      t.addEventListener('input', () => (files[Number(t.dataset.file)].content = t.value));
+    });
+    host.querySelectorAll('[data-rmfile]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          files.splice(Number(b.dataset.rmfile), 1);
+          renderFiles();
+        })
+    );
+  };
+  renderFiles();
+  const row = q('[data-addrow]');
+  q('[data-addfile]').onclick = () => {
+    row.hidden = false;
+    q('[data-addfile]').hidden = true;
+    q('#eFileName').focus();
+  };
+  const closeRow = () => {
+    row.hidden = true;
+    q('[data-addfile]').hidden = false;
+    q('#eFileName').value = '';
+  };
+  q('[data-cancelfile]').onclick = closeRow;
+  const addFile = () => {
+    const name = cleanFileName(q('#eFileName').value);
+    if (!name) return setErrors({ files: 'Enter a file name such as theme.css.' });
+    if (files.some((f) => f.name.toLowerCase() === name.toLowerCase())) return setErrors({ files: 'A file with that name already exists.' });
+    if (files.length >= LIMITS.files) return setErrors({ files: `You can add up to ${LIMITS.files} files.` });
+    files.push({ id: uid(), name, content: '' });
+    setErrors({});
+    closeRow();
+    renderFiles();
+    form.querySelector(`[data-file="${files.length - 1}"]`)?.focus();
+  };
+  q('[data-confirmfile]').onclick = addFile;
+  q('#eFileName').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addFile();
+    }
+  });
 
   const renderAssets = () => {
     const host = q('[data-assets]');
@@ -136,6 +197,7 @@ export function openComponentEditor(id = null, { onSaved } = {}) {
       html: mode === 'parts' ? q('#eHtml').value : '',
       css: mode === 'parts' ? q('#eCss').value : '',
       js: mode === 'parts' ? q('#eJs').value : '',
+      extraFiles: files,
       dependencies: q('#eDeps').value,
       assetReferences: assets
     };

@@ -54,6 +54,18 @@ export function parseDependencies(text) {
   return { tags, notes };
 }
 
+/* ---------- extra files ---------- */
+
+export const fileKind = (name) => (/\.css$/i.test(name) ? 'css' : /\.(m?js)$/i.test(name) ? 'js' : 'other');
+export const extraFilesOf = (c) => (Array.isArray(c.extraFiles) ? c.extraFiles : []);
+const hasRunnable = (c) =>
+  !!((c.fullDocument || '').trim() || (c.html || '').trim() || (c.css || '').trim() || (c.js || '').trim() || extraFilesOf(c).some((f) => fileKind(f.name) !== 'other' && (f.content || '').trim()));
+
+function placeholderDocument(c) {
+  const names = extraFilesOf(c).map((f) => `<li>${escapeHtml(f.name)}</li>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8">${VIEWPORT_META}<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f3fb;color:#2b2d3f;font:15px/1.5 Arial,sans-serif;text-align:center;padding:24px}h2{margin:0 0 6px}ul{list-style:none;padding:0;margin:12px 0 0;color:#6a6d85;font-family:monospace}</style></head><body><div><h2>No live preview for these files</h2><p>This component is saved as source files that need a build step. Open the Code tab to read or copy them.</p><ul>${names}</ul></div></body></html>`;
+}
+
 /* ---------- document building ---------- */
 
 function ensureViewport(doc) {
@@ -80,17 +92,27 @@ function injectIntoHead(doc, markup) {
  */
 export function buildDocument(c, mode = 'preview') {
   const assets = c.assetReferences || [];
-  const sub = (s) => resolveAssets(s, assets, mode);
+  const sub = (t) => resolveAssets(t, assets, mode);
   const deps = parseDependencies(c.dependencies);
+  const extras = extraFilesOf(c).filter((f) => (f.content || '').trim());
+  const extraCss = extras.filter((f) => fileKind(f.name) === 'css').map((f) => `/* ${f.name} */\n${sub(f.content)}`).join('\n');
+  const extraJs = extras.filter((f) => fileKind(f.name) === 'js').map((f) => `// ${f.name}\n${sub(f.content)}`).join('\n');
+  if (!hasRunnable(c)) return placeholderDocument(c);
 
   if ((c.fullDocument || '').trim()) {
     let doc = ensureViewport(sub(c.fullDocument));
     const missing = deps.tags.filter((t) => !t.url || !doc.includes(t.url)).map((t) => t.tag).join('\n');
-    return injectIntoHead(doc, missing);
+    doc = injectIntoHead(doc, missing);
+    if (extraCss) doc = injectIntoHead(doc, `<style>\n${extraCss}\n</style>`);
+    if (extraJs) {
+      const tag = `<script>\n${extraJs.replace(/<\/script/gi, '<\\/script')}\n<\/script>`;
+      doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, () => `${tag}\n</body>`) : doc + tag;
+    }
+    return doc;
   }
   const depTags = deps.tags.map((t) => t.tag).join('\n');
-  const css = sub(c.css || '');
-  const js = sub(c.js || '').replace(/<\/script/gi, '<\\/script');
+  const css = [sub(c.css || ''), extraCss].filter(Boolean).join('\n');
+  const js = [sub(c.js || ''), extraJs].filter(Boolean).join('\n').replace(/<\/script/gi, '<\\/script');
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -111,7 +133,16 @@ ${js.trim() ? `<script>\n${js}\n<\/script>` : ''}
 
 /* ---------- copy helpers ---------- */
 
-export const copyEverything = (c) => buildDocument(c, 'copy');
+const section = (name, text) => `/* ===== FILE: ${name} ===== */\n${text}`;
+
+/** One document when everything can be embedded; otherwise every file with a header, so nothing is lost. */
+export function copyEverything(c) {
+  const others = extraFilesOf(c).filter((f) => fileKind(f.name) === 'other' && (f.content || '').trim());
+  const doc = hasRunnable(c) ? buildDocument(c, 'copy') : '';
+  if (!others.length) return doc;
+  return [doc && section('index.html', doc), ...others.map((f) => section(f.name, f.content))].filter(Boolean).join('\n\n');
+}
+export const isBundle = (c) => extraFilesOf(c).some((f) => fileKind(f.name) === 'other' && (f.content || '').trim());
 export const copyHtml = (c) => resolveAssets(c.fullDocument?.trim() ? c.fullDocument : c.html || '', c.assetReferences, 'copy');
 export const copyCss = (c) => c.css || '';
 export const copyJs = (c) => c.js || '';
@@ -341,12 +372,12 @@ export function buildFullscreenDocument(c) {
   const payload = safeJsonForScript({ doc: inner });
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">${VIEWPORT_META}<title>Preview</title><style>${SHELL_CSS}</style></head>
 <body>
-<nav><b>Northfield</b><ul><li>Work</li><li>Studio</li><li>Journal</li><li>Contact</li></ul><a class="cta" href="#">Start a project</a></nav>
+<nav><b>DeMARK</b><ul><li>Work</li><li>Studio</li><li>Journal</li><li>Contact</li></ul><a class="cta" href="#">Start a project</a></nav>
 <section class="intro"><h1>A sample website for your component.</h1><p>Scroll to see how the component sits inside a real page, using this window's actual size.</p></section>
 <section class="slot"><iframe id="cf" title="Component" sandbox="allow-scripts allow-forms allow-popups"></iframe></section>
 <section class="features"><div><h3>Clear structure</h3><p>Neutral surrounding content keeps attention on the component.</p></div><div><h3>Real context</h3><p>Spacing and scale are judged against actual page sections.</p></div><div><h3>Responsive</h3><p>Resize the window and the component reacts to its true width.</p></div></section>
 <section class="quote"><p>Components feel different once they live inside a page.</p><small>Sample testimonial</small></section>
-<footer><span>© Northfield Studio</span><span>Privacy · Terms · Contact</span></footer>
+<footer><span>© DeMARK</span><span>Privacy · Terms · Contact</span></footer>
 <script id="cdata" type="application/json">${payload}<\/script>
 <script>
 (function(){
@@ -368,33 +399,69 @@ export function buildFullscreenDocument(c) {
 
 let fullscreenHandle = null;
 
-export function openFullscreenPreview(c) {
+/**
+ * Full-screen preview. mode "site" puts the component in a sample website, "plain" shows it alone.
+ * The controls start expanded (label, mode switch, Close preview) and shrink to faint round buttons
+ * after 5 seconds or the first interaction with the page, so they never cover the component.
+ */
+export function openFullscreenPreview(c, { mode = 'site', allowSwitch = true } = {}) {
   closeFullscreenPreview();
+  let current = allowSwitch ? mode : 'plain';
   const el = document.createElement('div');
   el.className = 'fullscreen-view';
   el.innerHTML = `
-    <iframe class="fullscreen-frame" sandbox="${SANDBOX}" title="${escapeHtml(c.name)} in a sample website"></iframe>
+    <iframe class="fullscreen-frame" sandbox="${SANDBOX}" title="${escapeHtml(c.name)} preview"></iframe>
     <div class="full-controls">
-      <span class="full-label">${escapeHtml(c.name)} in a sample page</span>
-      <button class="btn primary" type="button" data-close>${icons.close}<span>Close preview</span></button>
+      <span class="full-label"></span>
+      ${allowSwitch ? `<div class="segmented small full-mode" role="group" aria-label="Preview mode"><button type="button" data-m="site">Sample site</button><button type="button" data-m="plain">Component only</button></div>
+      <button class="iconbtn full-switch" type="button" data-switch aria-label="Switch preview mode" title="Switch preview mode">${icons.layers}</button>` : ''}
+      <button class="btn primary full-close" type="button" data-close><span class="closetext">Close preview</span><span class="closex">${icons.close}</span></button>
     </div>`;
-  el.querySelector('iframe').srcdoc = buildFullscreenDocument(c);
+  const frame = el.querySelector('iframe');
+  const controls = el.querySelector('.full-controls');
+  const paint = () => {
+    frame.srcdoc = current === 'site' ? buildFullscreenDocument(c) : buildDocument(c);
+    el.querySelector('.full-label').textContent = `${c.name} ${current === 'site' ? 'in a sample page' : 'on its own'}`;
+    el.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('active', b.dataset.m === current));
+  };
+  paint();
   document.body.appendChild(el);
   document.body.classList.add('modal-open');
   requestAnimationFrame(() => el.classList.add('show'));
+
+  const compact = () => controls.classList.add('compact');
+  const timer = setTimeout(compact, 5000);
+  const onBlur = () => compact(); // focus moved into the iframe = the visitor started interacting
+  window.addEventListener('blur', onBlur);
+  el.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.full-controls')) compact();
+  });
   const onKey = (e) => {
     if (e.key === 'Escape') closeFullscreenPreview();
   };
   document.addEventListener('keydown', onKey);
   el.querySelector('[data-close]').addEventListener('click', closeFullscreenPreview);
-  el.querySelector('[data-close]').focus();
-  fullscreenHandle = { el, onKey };
+  el.querySelectorAll('[data-m]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        current = b.dataset.m;
+        paint();
+      })
+  );
+  el.querySelector('[data-switch]')?.addEventListener('click', () => {
+    current = current === 'site' ? 'plain' : 'site';
+    paint();
+  });
+  el.querySelector('[data-close]').focus({ preventScroll: true });
+  fullscreenHandle = { el, onKey, onBlur, timer };
 }
 
 export function closeFullscreenPreview() {
   if (!fullscreenHandle) return;
-  const { el, onKey } = fullscreenHandle;
+  const { el, onKey, onBlur, timer } = fullscreenHandle;
   fullscreenHandle = null;
+  clearTimeout(timer);
+  window.removeEventListener('blur', onBlur);
   document.removeEventListener('keydown', onKey);
   el.classList.remove('show');
   setTimeout(() => {
